@@ -1,0 +1,8 @@
+# Cloudflare Pages response headers. Only paths listed here are changed; everything else keeps
+# the Pages defaults.
+
+# Death Metal Logo Generator: bundled fonts and their OFL.txt. The file names carry no content
+# hash, so they are not immutable; the folder name carries a version (v1) and a changed font goes
+# into a new folder. One day of caching keeps repeat visits fast without pinning old files for long.
+/apps/death-metal-logo-generator/fonts/*
+  Cache-Control: public, max-age=86400

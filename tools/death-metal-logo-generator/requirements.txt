@@ -1,0 +1,7 @@
+# Pyodide 314.0.8 (pyodide-lock.json) と同じ版。scikit-image は試作(reference/)との比較だけに使う。
+numpy==2.4.6
+scipy==1.18.0
+shapely==2.1.2
+fonttools==4.62.1
+pillow==12.2.0
+scikit-image==0.26.0

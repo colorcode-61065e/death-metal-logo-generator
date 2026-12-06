@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Bundled font licenses are kept byte-for-byte as distributed by google/fonts (some use CRLF).
+public/apps/death-metal-logo-generator/fonts/**/OFL.txt -text
