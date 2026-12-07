@@ -27,6 +27,8 @@ export type ToWorker =
 
 /** Loading steps, in order. 'package' repeats once per Python package. */
 export type LoadStep = 'runtime' | 'package' | 'module'
+/** The number of load steps the page shows (runtime, packages, module). */
+export const LOAD_STEP_COUNT = 3
 
 export interface LoadTimings {
   readonly runtimeMs: number

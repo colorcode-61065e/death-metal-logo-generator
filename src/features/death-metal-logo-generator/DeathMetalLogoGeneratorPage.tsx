@@ -8,7 +8,7 @@ import {
 import { layoutForText, limitText, MAX_CHARS_PER_LINE, MAX_LINES, textForGeneration } from './layoutPreset'
 import { LogoGenerator, type GenerationOutcome, type GeneratorState } from './logoGenerator'
 import { PYODIDE_VERSION } from './pyodideVersion'
-import { LOGO_SHAPES, type GenerateParams, type LogoShape } from './protocol'
+import { LOAD_STEP_COUNT, LOGO_SHAPES, type GenerateParams, type LogoShape } from './protocol'
 import { downloadBlob, PNG_WIDTH, svgToPngBlob } from './svgExport'
 import { checkUserFontBytes, checkUserFontName, type UserFontProblem } from './userFont'
 import './deathMetalLogoGenerator.css'
@@ -48,7 +48,7 @@ export function DeathMetalLogoGeneratorPage() {
   const [shape, setShape] = useState<LogoShape>('wing')
   const [drip, setDrip] = useState(0)
   const [seed, setSeed] = useState(7)
-  const [state, setState] = useState<GeneratorState>({ status: 'loading', step: 'runtime', index: 1, total: 7, detail: '' })
+  const [state, setState] = useState<GeneratorState>({ status: 'loading', step: 'runtime', index: 1, total: LOAD_STEP_COUNT, detail: '' })
   const [readyCount, setReadyCount] = useState(0)
   const [svg, setSvg] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -237,7 +237,7 @@ function StatusLine({ state, onRestart }: { state: GeneratorState, onRestart: ()
     <button type="button" onClick={onRestart}>{t('deathMetalLogo.status.restart')}</button>
   </div>
   const label = state.step === 'runtime' ? t('deathMetalLogo.status.runtime')
-    : state.step === 'package' ? t('deathMetalLogo.status.package', { name: state.detail }) : t('deathMetalLogo.status.module')
+    : state.step === 'package' ? t('deathMetalLogo.status.package') : t('deathMetalLogo.status.module')
   return <div className="dml-status">
     <span>{label}({t('deathMetalLogo.status.step', { index: state.index, total: state.total })})</span>
     <progress value={state.index - 1} max={state.total} />

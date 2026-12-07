@@ -34,7 +34,7 @@ export const deathMetalLogo = {
     },
     status: {
       runtime: 'Loading the Python runtime',
-      package: 'Loading package: {{name}}',
+      package: 'Loading packages',
       module: 'Preparing the logo generator',
       step: '{{index}} / {{total}}',
       firstLoad: 'The first visit takes a while to load the packages. Later visits use the browser cache.',

@@ -9,7 +9,11 @@ brutal_logo_poc.py(試作)から生成に必要な部分だけを切り出した
                       その輪郭の辺の中点を結ぶ方法に置き換え
   - 確認用の描画(Canvas, stack)と __main__ を除いた
   - 入口は generate_svg()。ファイルに書かずに SVG の文字列を返す
-ロゴ生成のアルゴリズムとパラメータは試作から変えていない。
+  - 乱数を、輪郭の始点・頂点の順番・候補の数に左右されない形にした(_key_rng, _value_noise)。
+    shapely(GEOS)の版で輪郭の始点や頂点の数が変わっても、同じ場所には同じ乱数が出る。
+    そのため、同じシードでも試作とは形が変わる。パラメータ(荒れの強さ・波長など)は試作と同じ。
+  - 頂点の間引き(simplify)を Douglas–Peucker + make_valid にした。トポロジーを保つ版は
+    Pyodide の GEOS 3.12.1 で、同じ入力から毎回同じ結果を返さないことがあるため。
 
 依存: numpy scipy shapely>=2 fonttools pillow
 """
@@ -26,10 +30,53 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 from shapely.prepared import prep
 
 W = 1000.0  # 外形の幅。座標は x が -W/2..W/2、y は上が正
+
+
+# ------------------------------------------------------------
+# 位置や番号から作る乱数
+# ------------------------------------------------------------
+# 1 本の乱数列を順に引くと、輪郭の始点や頂点の数・候補の数が少し違うだけで、
+# 以降の乱数がすべてずれる(shapely の版の違いで形が大きく変わる原因になる)。
+# そこで、乱数を「何の乱数か(tag)」と「位置・番号(keys)」から作る。
+_KEY_OFFSET = 1 << 20  # keys を負にしないためのずらし(SeedSequence は負の数を受け付けない)
+
+
+def _key_rng(seed, tag, *keys):
+    return np.random.default_rng([int(seed), tag] + [int(k) + _KEY_OFFSET for k in keys])
+
+
+def _qpos(p, step=2.0):
+    """位置を step 単位の格子に丸めた番号(版の違いによる小さなずれでは、普通は同じ番号になる)"""
+    return int(math.floor(p[0] / step)), int(math.floor(p[1] / step))
+
+
+_NOISE_N = 128  # 値ノイズの格子の大きさ。この周期で繰り返す(波長 14 なら 1792 単位で、外形より広い)
+_t = np.linspace(0.0, 1.0, 100001)
+_s = _t * _t * (3 - 2 * _t)
+# 平面の格子点の値をなめらかに補間すると、場所の平均で分散が A^2 倍になる(A は 1 次元のぶん)。
+# 以前の「輪郭に沿って一定間隔の値を線形補間」と同じ平均分散 2/3 になるように格子点の値を拡大する
+_NOISE_GAIN = math.sqrt(2.0 / 3.0) / float(np.mean(_s ** 2 + (1 - _s) ** 2))
+del _t, _s
+
+
+def _value_noise(seed, pts, spacing):
+    """シードから作る平面のなめらかなノイズ場(値ノイズ)の、pts での値"""
+    g = np.random.default_rng([int(seed), 1]).normal(0.0, 1.0, (_NOISE_N, _NOISE_N)) * _NOISE_GAIN
+    u = np.asarray(pts, float) / spacing
+    i = np.floor(u)
+    f = u - i
+    f = f * f * (3 - 2 * f)
+    ix, iy = i[:, 0].astype(np.int64) % _NOISE_N, i[:, 1].astype(np.int64) % _NOISE_N
+    jx, jy = (ix + 1) % _NOISE_N, (iy + 1) % _NOISE_N
+    fx, fy = f[:, 0], f[:, 1]
+    a = g[iy, ix] * (1 - fx) + g[iy, jx] * fx
+    b = g[jy, ix] * (1 - fx) + g[jy, jx] * fx
+    return a * (1 - fy) + b * fy
 
 
 def polygons_of(g):
@@ -49,6 +96,13 @@ def clean(g):
     if isinstance(g, (Polygon, MultiPolygon)):
         return g
     return unary_union(polygons_of(g))
+
+
+def simplify(g, tolerance):
+    """頂点を間引く。トポロジーを保つ版(shapely の既定)は Pyodide の GEOS 3.12.1 で
+    同じ入力から毎回同じ結果を返さないことがある(数十回に 1 回、頂点 1 個ほど違う)ので、
+    頂点の並びだけで決まる Douglas–Peucker を使い、自己交差などは clean() で直す。"""
+    return clean(shapely.simplify(g, tolerance, preserve_topology=False))
 
 
 # ============================================================
@@ -306,6 +360,7 @@ class Seed:
     pos: np.ndarray  # 出発点(文字の内側)
     ang: float       # 伸びる向き(ラジアン)
     width: float     # 根元の太さ
+    key: tuple = ()  # 乱数を作るための (種類, 位置や番号...)
 
 
 def stroke_end_seeds(geom, trace=10):
@@ -341,49 +396,66 @@ def stroke_end_seeds(geom, trace=10):
     return seeds, skel, R, dist
 
 
-def _ring_samples(geom, spacing, rng):
-    """輪郭上の点と外向き法線を、ほぼ等間隔に取り出す"""
-    for p in polygons_of(geom):
-        ring = p.exterior
-        for s in np.arange(rng.uniform(0, spacing), ring.length, spacing):
-            a = np.array(ring.interpolate(s).coords[0])
-            b = np.array(ring.interpolate(s + 1.0).coords[0])
-            t = (b - a) / (np.linalg.norm(b - a) + 1e-9)
-            n = np.array([t[1], -t[0]])
-            if p.contains(Point(a + n * 1.5)):
-                n = -n
-            yield a, n
+def _face_samples(geom, spacing, seed):
+    """上向き・下向きの縁の上の点と外向き法線を、縦の調べ線と外周(穴の縁は使わない)の交点として取り出す。
+    調べ線は x = 0 について左右対称に置く(液だれと同じ方式)。輪郭を始点から一定間隔で
+    たどる方式と違い、輪郭の始点や頂点の順番に左右されない。
+    返す key = (何本目の線か(左は負), 上から何番目の交点か) は乱数を作るのに使う。"""
+    minx, miny, maxx, maxy = geom.bounds
+    pg = prep(geom)
+    rings = np.array([p.exterior for p in polygons_of(geom)], dtype=object)
+    outline = shapely.multilinestrings(list(rings))
+    ks = range(int(max(abs(minx), abs(maxx)) / spacing) + 1)
+    for k in ks:
+        jit = _key_rng(seed, 20, k).uniform(-0.3, 0.3) * spacing
+        for sgn in (-1, 1):
+            x = sgn * ((k + 0.5) * spacing + jit)
+            hit = LineString([(x, miny - 1), (x, maxy + 1)]).intersection(outline)
+            ys = sorted({round(float(q.coords[0][1]), 9) for q in polygons_or_points(hit)}, reverse=True)
+            for order, y in enumerate(ys):
+                a = np.array([x, y])
+                ring = rings[int(np.argmin(shapely.distance(rings, Point(a))))]  # 交点が乗っている輪
+                s = ring.project(Point(a))
+                p0 = np.array(ring.interpolate(s - 0.5).coords[0])
+                p1 = np.array(ring.interpolate(s + 0.5).coords[0])
+                t = (p1 - p0) / (np.linalg.norm(p1 - p0) + 1e-9)
+                n = np.array([t[1], -t[0]])
+                if pg.contains(Point(a + n * 1.5)):
+                    n = -n
+                yield a, n, (sgn * (k + 1), order)
 
 
-def face_seeds(geom, spacing, rng, R, dist):
+def face_seeds(geom, spacing, seed, R, dist):
     """上向き・下向きの縁から縦に伸ばす棘(縦画を上下に延長する、ブルータルロゴの定番)"""
     seeds = []
-    for a, n in _ring_samples(geom, spacing, rng):
+    for a, n, key in _face_samples(geom, spacing, seed):
         if abs(n[1]) < 0.75:
             continue
         q = a - n * 4  # 少し内側でストロークの太さを測る
         r, c = int(round((R.y1 - q[1]) * R.scale)), int(round((q[0] - R.x0) * R.scale))
         if not (0 <= r < dist.shape[0] and 0 <= c < dist.shape[1]):
             continue
-        w = float(np.clip(2 * dist[r, c] / R.scale, 4, 24)) * rng.uniform(0.35, 0.75)
-        seeds.append(Seed(a - n * w * 0.6, math.atan2(n[1], n[0]) + rng.normal(0, 0.12), w))
+        h = _key_rng(seed, 21, *key)
+        w = float(np.clip(2 * dist[r, c] / R.scale, 4, 24)) * h.uniform(0.35, 0.75)
+        seeds.append(Seed(a - n * w * 0.6, math.atan2(n[1], n[0]) + h.normal(0, 0.12), w))
     return seeds
 
 
-def wing_seeds(geom, env, n, rng, R, dist, min_gap=50):
+def wing_seeds(geom, env, n, seed, R, dist, min_gap=50):
     """外形の境界の左半分に目標点を置き、そこに一番近い文字の点から目標へ向かう棘を出す。
-    外形の輪郭(シルエット)を棘の先端で描くための仕掛け。"""
+    外形の輪郭(シルエット)を棘の先端で描くための仕掛け。
+    候補(外形の輪郭上の 240 点。外形は文字に依らず決まる)ごとに優先度の乱数を作り、
+    条件を満たす候補のうち優先度の高い順に n 個選ぶ。候補が増減しても、ほかの候補の選ばれ方は変わらない。"""
     cand = []
-    for s in np.linspace(0, env.exterior.length, 240, endpoint=False):
+    for i, s in enumerate(np.linspace(0, env.exterior.length, 240, endpoint=False)):
         q = env.exterior.interpolate(s)
         if q.x < -20 and geom.distance(q) > min_gap:
-            cand.append(np.array(q.coords[0]))
+            cand.append((_key_rng(seed, 30, i).random(), i, np.array(q.coords[0])))
     if not cand:
         return []
-    pick = rng.choice(len(cand), size=min(n, len(cand)), replace=False)
+    cand.sort(key=lambda c: c[0])
     seeds = []
-    for i in pick:
-        tgt = cand[i]
+    for _, i, tgt in cand[:n]:
         root = np.array(nearest_points(geom, Point(tgt))[0].coords[0])
         d = (tgt - root) / np.linalg.norm(tgt - root)
         q = root - d * 5
@@ -392,12 +464,15 @@ def wing_seeds(geom, env, n, rng, R, dist, min_gap=50):
         w = float(np.clip(w, 6, 26))
         s = Seed(root - d * w * 0.6, math.atan2(d[1], d[0]), w)
         s.target = tgt
+        s.key = (31, i)
         seeds.append(s)
     return seeds
 
 
-def roughen(geom, amp, wavelength, rng):
-    """輪郭をなめらかなノイズで法線方向にずらし、手で削ったような荒れを付ける"""
+def roughen(geom, amp, wavelength, seed):
+    """輪郭をなめらかなノイズで外向きの法線方向にずらし、手で削ったような荒れを付ける。
+    ノイズは平面上の場(座標で決まる)から読むので、輪郭の始点や頂点の順番・数に左右されない。
+    格子の間隔 = wavelength、平均の振れ幅は以前の「輪郭に沿ったノイズ」と同じにしてある。"""
     if amp <= 0:
         return geom
 
@@ -405,16 +480,12 @@ def roughen(geom, amp, wavelength, rng):
         c = np.asarray(coords)[:-1]
         d = np.roll(c, -1, 0) - np.roll(c, 1, 0)
         d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
-        nrm = np.column_stack([d[:, 1], -d[:, 0]])
-        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
-        k = int(s[-1] / wavelength) + 2
-        vals = rng.normal(0, 1, k)
-        noise = np.interp(s / wavelength, np.arange(k), vals)
-        c2 = c + nrm * (amp * noise)[:, None]
+        nrm = np.column_stack([d[:, 1], -d[:, 0]])  # 外周は反時計回り・穴は時計回りにしてあるので、常に外向き
+        c2 = c + nrm * (amp * _value_noise(seed, c, wavelength))[:, None]
         return np.vstack([c2, c2[:1]])
 
     polys = [Polygon(ring(p.exterior.coords), [ring(h.coords) for h in p.interiors])
-             for p in polygons_of(shapely.segmentize(geom, 2.0))]
+             for p in (orient(q, 1.0) for q in polygons_of(shapely.segmentize(geom, 2.0)))]
     return clean(unary_union([clean(p) for p in polys]))
 
 
@@ -428,7 +499,7 @@ def mask_to_geometry(mask, R):
     2. 階段の 1 画素ぶんの辺ごとに中点を取り、それを順に結ぶ。この中点は、隣り合う内側と外側の
        画素の中心どうしの中間であり、find_contours がレベル 0.5 で引く輪郭の頂点と同じ位置になる
        (斜めにだけ接する画素は、find_contours の既定と同じく別々の形になる)。
-    元の版と同じく、面積 2 以下の島と穴は捨て(穴は埋める)、最後に simplify(0.4) をかける。"""
+    元の版と同じく、面積 2 以下の島と穴は捨て(穴は埋める)、最後に simplify(0.4) をかける(Douglas–Peucker)。"""
     m = np.asarray(mask, dtype=bool)
     h, w = m.shape
     padded = np.zeros((h, w + 2), np.int8)
@@ -466,7 +537,7 @@ def mask_to_geometry(mask, R):
         holes = [Polygon(midpoints(hole)).buffer(0) for hole in p.interiors]
         holes = [hole for hole in holes if hole.area > 2]
         parts.append(outer.difference(unary_union(holes)) if holes else outer)
-    return clean(unary_union(parts).simplify(0.4))
+    return simplify(unary_union(parts), 0.4)
 
 
 def thin_horizontals(geom, amount, min_tall=26):
@@ -897,7 +968,6 @@ def make_logo(text, font_path, brutality=0.5, shape="wing", seed=0, symmetric=Tr
     drip: 液だれの量(0..1)。ブルータル度とは独立。0 なら液だれ無し"""
     P = Params(brutality)
     P.flow, P.thin_bars, P.gnarly = flow, thin_bars, gnarly
-    rng = np.random.default_rng(seed)
     height = height or SHAPE_HEIGHT[shape]
     env = envelope_polygon(shape, height)
 
@@ -906,14 +976,18 @@ def make_logo(text, font_path, brutality=0.5, shape="wing", seed=0, symmetric=Tr
 
     if P.thin_bars:
         text_geom = thin_horizontals(text_geom, P.thin_h)
-    text_geom = roughen(text_geom, P.rough, 14.0, rng)
+    text_geom = roughen(text_geom, P.rough, 14.0, seed)
 
     # 出発点は3種類: ストロークの端 / 上下の縁 / 外形の輪郭へ向かうもの
     stroke, skel, R, dist = stroke_end_seeds(text_geom)
-    order = rng.permutation(len(stroke))
-    stroke = [stroke[i] for i in order[: int(len(stroke) * P.spike_ratio)]]
-    faces = face_seeds(text_geom, P.face_spacing, rng, R, dist)
-    wings = wing_seeds(text_geom, env, P.n_wing, rng, R, dist)
+    # ストロークの端は、位置から作った乱数で spike_ratio の割合だけ残す(端の数や順番に左右されない)
+    for s in stroke:
+        s.key = (40, *_qpos(s.pos))
+    stroke = [s for s in stroke if _key_rng(seed, *s.key).random() < P.spike_ratio]
+    faces = face_seeds(text_geom, P.face_spacing, seed, R, dist)
+    for s in faces:
+        s.key = (41, *_qpos(s.pos))
+    wings = wing_seeds(text_geom, env, P.n_wing, seed, R, dist)
 
     occ = Occupancy(env, text_geom, symmetric) if collide else None
     grower = Grower(env, P, occ)
@@ -923,8 +997,9 @@ def make_logo(text, font_path, brutality=0.5, shape="wing", seed=0, symmetric=Tr
     def emit(s, ang, L, target=None, inward=False, thicken=None):
         """左側の棘を伸ばし、対称モードなら右側に鏡映しの棘も伸ばす"""
         pid[0] += 1
-        sub = int(rng.integers(1 << 31))
-        cross = bool(rng.random() < P.cross)
+        h = _key_rng(seed, 50, *s.key)  # この出発点だけの乱数(ほかの出発点の増減に左右されない)
+        sub = int(h.integers(1 << 31))
+        cross = bool(h.random() < P.cross)
         w = s.width
         if P.gnarly and (cross or inward):
             w *= P.cross_width  # 文字を横切る棘・内向きの棘は細くして、文字が塊に埋もれないようにする
@@ -946,19 +1021,20 @@ def make_logo(text, font_path, brutality=0.5, shape="wing", seed=0, symmetric=Tr
             continue  # 縁から内向きに出る棘は文字をつぶすだけなので出さない
         if is_face and P.gnarly:
             # 縁から出る棘は間隔が狭いので、根元が太いと隣どうしがくっついて塊になる。間隔に合わせて細くする
-            s = Seed(s.pos, s.ang, min(s.width, P.face_root * P.face_spacing))
-        L = grower.room(s.pos, ang) * P.reach * rng.uniform(0.55, 1.0) * (1.0 if outward > -0.2 else P.inward)
+            s = Seed(s.pos, s.ang, min(s.width, P.face_root * P.face_spacing), s.key)
+        L = grower.room(s.pos, ang) * P.reach * _key_rng(seed, 51, *s.key).uniform(0.55, 1.0) \
+            * (1.0 if outward > -0.2 else P.inward)
         spikes += emit(s, ang, L, inward=outward <= -0.2)
     seeds = stroke + faces + wings
 
     logo = unary_union([text_geom] + spikes)
     logo = logo.buffer(P.close_r).buffer(-P.close_r)  # クロージング: 狭い隙間を埋めて溶け合わせる
-    logo = clean(logo.intersection(env).simplify(0.3))
+    logo = simplify(logo.intersection(env), 0.3)
 
     # 枝の処理が終わってから、液だれを垂らす(文字の下だけでなく、枝の下側からも垂れる)
     if drip > 0:
         logo = add_drips(logo, drip, env, seed=seed, symmetric=symmetric)
-        logo = clean(logo.intersection(env).simplify(0.3))
+        logo = simplify(logo.intersection(env), 0.3)
 
     if debug:
         return logo, dict(base=base, text=text_geom, env=env, seeds=seeds, skel=skel, raster=R)

@@ -4,7 +4,10 @@
      2px 以内に対応する端点の割合を出す(目安 9 割以上)。
      あわせて、mask_to_geometry の置き換えも含めた新しい流れ全体で作った文字の形の端点とも比べる。
   2. mask_to_geometry: 同じ 2 値画像を、find_contours 版と長方形結合版でポリゴンに戻し、IoU を出す(目安 0.98 以上)。
-  3. 参考: 完成したロゴ全体の IoU(棘の出発点が少し変わるとその後の乱数の使われ方が変わるので、一致はしない)。
+  3. 参考: 完成したロゴ全体の IoU。配信用モジュールは乱数の作り方(荒らすノイズ・棘の出発点の選び方)を
+     試作から変えたので、同じシードでも別の形になる(一致はしない)。
+文字の形を荒らす処理(roughen)は、試作側・配信用側のどちらにも配信用モジュールの roughen を使う。
+荒らし方の違いを混ぜずに、skeletonize と mask_to_geometry の置き換えだけを比べるため。
 
 使い方(リポジトリのルートで):
   python tools/death-metal-logo-generator/verify_replacements.py
@@ -46,17 +49,16 @@ def iou(a, b):
     return 1.0 if union == 0 else a.intersection(b).area / union
 
 
-def text_geometry(mod, text, font, b, rng_seed):
-    """make_logo() の前半(文字の形を作るまで)を、指定したモジュールで行う"""
+def text_geometry(mod, text, font, b, seed):
+    """make_logo() の前半(文字の形を作るまで)を、指定したモジュールで行う(荒らす処理だけは配信用モジュールのもの)"""
     P = mod.Params(b)
     lay = samples.layout_for(text)
-    rng = np.random.default_rng(rng_seed)
     base = mod.text_to_geometry(text, str(samples.FONTS[font]), P.tracking, P.line_gap)
     g = mod.warp_into_envelope(base, samples.SHAPE, lay["height"], text_width=lay["text_width"],
                                fill=lay["fill"], warp=P.warp)
     if P.thin_bars:
         g = mod.thin_horizontals(g, P.thin_h)
-    return mod.roughen(g, P.rough, 14.0, rng), g, P
+    return new.roughen(g, P.rough, 14.0, seed), g, P
 
 
 def thin_mask(geom, amount, min_tall=26):

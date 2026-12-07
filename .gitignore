@@ -31,3 +31,4 @@ dist-ssr
 # Death Metal Logo Generator: outputs of tools/death-metal-logo-generator/*.py
 /tools/death-metal-logo-generator/out/
 __pycache__/
+/tools/death-metal-logo-generator/.pyodide-cache/

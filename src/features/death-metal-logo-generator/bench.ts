@@ -1,7 +1,7 @@
 /**
  * The ?bench measurement: transfer sizes from Resource Timing, the time until the generator is
  * ready, and generation times for the 12 fixed conditions (the same as
- * tools/death-metal-logo-generator/bench_native.py). The result is Markdown for the report.
+ * tools/death-metal-logo-generator/bench.py). The result is Markdown for the report.
  */
 import { FONT_BASE_PATH, findBundledFont, bundledFontUrl } from './bundledFonts'
 import { layoutForText } from './layoutPreset'

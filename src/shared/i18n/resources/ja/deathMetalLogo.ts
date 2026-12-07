@@ -34,7 +34,7 @@ export const deathMetalLogo = {
     },
     status: {
       runtime: 'Python の実行環境を読み込み中',
-      package: 'パッケージを読み込み中: {{name}}',
+      package: 'パッケージを読み込み中',
       module: 'ロゴ生成の準備中',
       step: '{{index}} / {{total}}',
       firstLoad: '初回はパッケージの読み込みに時間がかかります。2 回目からはブラウザのキャッシュを使います。',

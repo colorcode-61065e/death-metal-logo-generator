@@ -4,13 +4,13 @@
  * Pyodide requires a module worker (see vite.config.ts worker.format).
  */
 import brutalLogoSource from './python/brutal_logo.py?raw'
-import type { FromWorker, GenerateParams, LoadTimings, ResourceEntry, ToWorker } from './protocol'
+import { LOAD_STEP_COUNT, type FromWorker, type GenerateParams, type LoadTimings, type ResourceEntry, type ToWorker } from './protocol'
 import type { PyodideApi, PyodideModule } from './pyodideTypes'
 import { PYODIDE_INDEX_URL, PYODIDE_VERSION } from './pyodideVersion'
 
-// Loaded one at a time so the page can show which package is being fetched. Names are the keys
-// of pyodide-lock.json for this version.
-const PACKAGES = ['numpy', 'scipy', 'shapely', 'pillow', 'fonttools'] as const
+// Loaded with a single loadPackage call: Pyodide then downloads all the wheels (and their
+// dependencies) in parallel. Names are the keys of pyodide-lock.json for this version.
+const PACKAGES = ['numpy', 'scipy', 'shapely', 'pillow', 'fonttools']
 
 const MODULE_DIR = '/home/pyodide/dml'
 const FONT_DIR = '/home/pyodide/dml-fonts'
@@ -62,23 +62,20 @@ let fatal = false
 const fetchedFonts = new Map<string, string>()  // font URL -> path in the Pyodide file system
 
 async function initialize(initialFontUrl: string) {
-  const total = 1 + PACKAGES.length + 1
+  const total = LOAD_STEP_COUNT
   const start = performance.now()
   post({ type: 'progress', step: 'runtime', index: 1, total, detail: `Pyodide ${PYODIDE_VERSION}` })
   const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_INDEX_URL}pyodide.mjs`) as PyodideModule
   pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX_URL })
   const runtimeMs = performance.now() - start
 
-  const packagesMs: Record<string, number> = {}
-  for (const [i, name] of PACKAGES.entries()) {
-    post({ type: 'progress', step: 'package', index: 2 + i, total, detail: name })
-    const t0 = performance.now()
-    // loadPackage reports a failed download through errorCallback instead of throwing.
-    const errors: string[] = []
-    await pyodide.loadPackage(name, { messageCallback: () => {}, errorCallback: message => errors.push(message) })
-    if (errors.length > 0) throw new Error(`Package ${name} could not be loaded: ${errors.join(' ').replace(/\s+/g, ' ').trim()}`)
-    packagesMs[name] = performance.now() - t0
-  }
+  post({ type: 'progress', step: 'package', index: 2, total, detail: PACKAGES.join(', ') })
+  const packagesStart = performance.now()
+  // loadPackage reports a failed download through errorCallback instead of throwing.
+  const errors: string[] = []
+  await pyodide.loadPackage(PACKAGES, { messageCallback: () => {}, errorCallback: message => errors.push(message) })
+  if (errors.length > 0) throw new Error(`Packages could not be loaded: ${errors.join(' ').replace(/\s+/g, ' ').trim()}`)
+  const packagesMs = { [PACKAGES.join(' + ')]: performance.now() - packagesStart }
 
   post({ type: 'progress', step: 'module', index: total, total, detail: '' })
   const t0 = performance.now()
