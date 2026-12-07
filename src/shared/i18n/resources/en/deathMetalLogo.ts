@@ -2,6 +2,7 @@ export const deathMetalLogo = {
   deathMetalLogo: {
     title: 'Death Metal Logo Generator',
     lead: 'Turns text into a death-metal-style logo. The logo is generated in this browser by Python (Pyodide).',
+    alpha: { badge: 'Alpha', notice: 'This is an alpha version. The quality of the generated logos and the features are still being improved and may change without notice.' },
     controls: 'Settings',
     text: {
       label: 'Text',

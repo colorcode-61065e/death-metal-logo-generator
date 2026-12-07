@@ -1,0 +1,36 @@
+/* The bar at the top of the page. */
+.site-nav { border-bottom: 1px solid var(--ij-color-border); background: var(--ij-color-surface); }
+.site-nav-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.site-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ij-color-text); text-decoration: none; }
+.site-nav a:hover { color: var(--ij-color-accent-text); }
+.site-nav a:focus-visible { outline: 3px solid var(--ij-color-focus); outline-offset: -3px; border-radius: var(--ij-radius-tooltip); }
+.site-nav-brand { font-weight: 700; font-size: 15px; }
+.site-nav-trailing { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.site-nav-trailing .app-language-select { display: flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--ij-color-text-muted); font-size: 12px; white-space: nowrap; }
+.site-nav-trailing .app-language-select select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--ij-color-border-strong);
+  border-radius: var(--ij-radius-control);
+  background: var(--ij-color-surface);
+  color: var(--ij-color-text);
+  font: inherit;
+  font-size: 14px;
+}
+.site-nav-trailing .app-language-select select:focus-visible { outline: 3px solid var(--ij-color-focus); outline-offset: 2px; }
+.site-nav-trailing .app-language-select select:disabled { opacity: .5; }
+
+@media (max-width: 600px) {
+  .site-nav-inner { gap: 0 8px; padding: 0 16px; }
+  .site-nav-brand { font-size: 14px; }
+    .site-nav-trailing .app-language-select > span { display: none; }
+}
+.site-nav-external { padding: 0 10px; color: var(--ij-color-text-muted); font-size: 14px; }

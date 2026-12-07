@@ -1,0 +1,40 @@
+:root {
+  /* App chrome tokens shared by the Production Editor and Visual Design Showcase. */
+  --ij-color-page: #f5f4f7;
+  --ij-color-surface: #ffffff;
+  --ij-color-surface-subtle: #fbfafc;
+  --ij-color-text: #292630;
+  --ij-color-text-muted: #65616c;
+  --ij-color-text-subtle: #77717f;
+  --ij-color-border: #dedbe4;
+  --ij-color-border-strong: #c8c4d0;
+  --ij-color-accent: #9958bd;
+  --ij-color-accent-hover: #864aa9;
+  --ij-color-accent-active: #744095;
+  --ij-color-accent-soft: #f6eef9;
+  --ij-color-accent-soft-hover: #ede0f4;
+  --ij-color-accent-text: #693982;
+  --ij-color-focus: #9958bd;
+  --ij-color-danger: #a12d36;
+  --ij-color-danger-soft: #fff4f5;
+  --ij-color-danger-border: #e0b8bd;
+  --ij-color-warning: #8a6115;
+  --ij-color-warning-soft: #fff8ef;
+  --ij-color-warning-border: #c99c68;
+  --ij-color-inverse: #292630;
+  --ij-color-inverse-text: #ffffff;
+  --ij-radius-tooltip: 4px;
+  --ij-radius-control: 6px;
+  --ij-radius-panel: 8px;
+  --ij-radius-dialog: 12px;
+  --ij-radius-pill: 999px;
+  --ij-shadow-floating: 0 4px 14px rgb(35 25 46 / 14%);
+  --ij-shadow-dialog: 0 16px 40px rgb(35 25 46 / 18%);
+  --ij-space-1: 4px;
+  --ij-space-2: 8px;
+  --ij-space-3: 12px;
+  --ij-space-4: 16px;
+  --ij-space-6: 24px;
+  --ij-control-height-compact: 36px;
+  --ij-control-height-touch: 44px;
+}

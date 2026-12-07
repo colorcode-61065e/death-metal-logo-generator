@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SitePage } from '../../app/site/SitePage'
+import { PageFrame } from '../../app/PageFrame'
 import { BenchPanel } from './BenchPanel'
 import { BUNDLED_FONTS, bundledFontLicenseUrl, bundledFontUrl, findBundledFont } from './bundledFonts'
 import { CommitSlider } from './CommitSlider'
@@ -141,7 +141,8 @@ export function DeathMetalLogoGeneratorPage() {
   // The sample stands in while loading, and after that until the first result arrives (only when
   // there is something to generate). It is never offered for download: svg stays null.
   const showSample = svg === null && !firstAnswered && state.status !== 'crashed' && (loading || params !== null)
-  return <SitePage className="dml-page" title={t('deathMetalLogo.title')} lead={t('deathMetalLogo.lead')}>
+  const title = <>{t('deathMetalLogo.title')}<span className="site-badge">{t('deathMetalLogo.alpha.badge')}</span></>
+  return <PageFrame className="dml-page" title={title} lead={t('deathMetalLogo.lead')} notice={t('deathMetalLogo.alpha.notice')}>
     <div className="dml-layout">
       <section className="dml-controls" aria-label={t('deathMetalLogo.controls')}>
         <label className="dml-field">
@@ -243,7 +244,7 @@ export function DeathMetalLogoGeneratorPage() {
       <p>{t('deathMetalLogo.credits.cdn')}</p>
       <p>{t('deathMetalLogo.credits.skeleton')}</p>
     </section>
-  </SitePage>
+  </PageFrame>
 }
 
 function StatusLine({ state, onRestart }: { state: GeneratorState, onRestart: () => void }) {

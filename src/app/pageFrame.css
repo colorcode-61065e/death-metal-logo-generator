@@ -1,0 +1,41 @@
+/* The page frame, carried over from the indiviJewel Box site pages. */
+.site-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 28px 56px;
+  color: var(--ij-color-text);
+  line-height: 1.7;
+}
+.site-page-header { margin-bottom: 28px; }
+.site-page h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; font-size: 30px; line-height: 1.25; }
+.site-page-lead { margin: 0; color: var(--ij-color-text-muted); }
+.site-page a:focus-visible { outline: 3px solid var(--ij-color-focus); outline-offset: 2px; border-radius: var(--ij-radius-tooltip); }
+
+.site-section { margin-bottom: 32px; }
+.site-section h2 { margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ij-color-border); font-size: 21px; line-height: 1.35; }
+.site-section p { margin: 0 0 12px; }
+.site-placeholder-text { color: var(--ij-color-text-subtle); }
+
+.site-badge {
+  padding: 1px 10px;
+  border: 1px solid var(--ij-color-border-strong);
+  border-radius: var(--ij-radius-pill);
+  color: var(--ij-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.site-page-notice {
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border: 1px solid var(--ij-color-warning-border);
+  border-radius: var(--ij-radius-control);
+  background: var(--ij-color-warning-soft);
+  font-size: 14px;
+}
+.site-page h1 .site-badge { border-color: var(--ij-color-warning-border); background: var(--ij-color-warning-soft); color: var(--ij-color-text); font-size: 13px; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .site-page { padding: 24px 16px 40px; }
+  .site-page h1 { font-size: 24px; }
+}

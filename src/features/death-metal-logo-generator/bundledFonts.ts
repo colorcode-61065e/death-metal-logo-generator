@@ -3,7 +3,7 @@
  * google/fonts (ofl/). OFL.txt sits next to each font file. The folder carries a version (v1)
  * because the file names have no content hash: a changed font goes into a new folder.
  */
-export const FONT_BASE_PATH = '/apps/death-metal-logo-generator/fonts/v1'
+export const FONT_BASE_PATH = '/fonts/v1'
 
 export interface BundledFont {
   readonly id: string

@@ -2,6 +2,7 @@ export const deathMetalLogo = {
   deathMetalLogo: {
     title: 'デスメタルロゴ作成アプリ',
     lead: '文字列からデスメタル風のロゴを作ります。ロゴはこのブラウザの中で Python(Pyodide)を動かして生成します。',
+    alpha: { badge: 'α版', notice: 'アルファ版です。生成されるロゴの品質や機能はまだ改善中で、予告なく変わることがあります。' },
     controls: '設定',
     text: {
       label: '文字列',
