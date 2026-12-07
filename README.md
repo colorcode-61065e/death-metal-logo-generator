@@ -33,8 +33,6 @@ A web app that turns text into a death-metal-style logo by geometric processing 
 - **同じ入力とシードなら同じロゴ:** 乱数を輪郭の始点や頂点の順番に左右されない形にしたので、GEOS の版が違う手元の Python と Pyodide でも、ほぼ同じ形になります(12 条件で IoU 0.9999 以上)。
 - **応答性:** 入力から 300 ms 待って生成し、生成中に来た要求は最新の 1 件だけ残します。Worker が落ちたときは作り直します。
 
-検証と計測の記録は [docs/research/](docs/research/death-metal-logo-generator-pyodide-report.md) にあります(初回の転送量、準備完了までの時間、スマホ実機での生成時間など)。
-
 ## 技術構成
 
 - Python(NumPy / SciPy / shapely / fontTools / Pillow)を Pyodide で実行

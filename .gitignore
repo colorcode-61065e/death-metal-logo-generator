@@ -29,3 +29,6 @@ dist-ssr
 /tools/death-metal-logo-generator/out/
 __pycache__/
 /tools/death-metal-logo-generator/.pyodide-cache/
+
+# Private working documents: kept locally, never published.
+/docs/
