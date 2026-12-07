@@ -1,0 +1,11 @@
+// Cloudflare Workers (static assets). The build writes the app to dist/; every path that is not a
+// file there serves index.html, and the app resolves the path itself.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "death-metal-logo-generator",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
