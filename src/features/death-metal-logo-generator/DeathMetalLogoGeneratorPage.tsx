@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SitePage } from '../../app/site/SitePage'
 import { BenchPanel } from './BenchPanel'
-import {
-  BUNDLED_FONTS, DEFAULT_FONT_ID, bundledFontLicenseUrl, bundledFontUrl, findBundledFont,
-} from './bundledFonts'
+import { BUNDLED_FONTS, bundledFontLicenseUrl, bundledFontUrl, findBundledFont } from './bundledFonts'
+import { CommitSlider } from './CommitSlider'
+import { DEFAULT_SETTINGS } from './defaultSettings'
 import { layoutForText, limitText, MAX_CHARS_PER_LINE, MAX_LINES, textForGeneration } from './layoutPreset'
 import { LogoGenerator, type GenerationOutcome, type GeneratorState } from './logoGenerator'
 import { PYODIDE_VERSION } from './pyodideVersion'
 import { LOAD_STEP_COUNT, LOGO_SHAPES, type GenerateParams, type LogoShape } from './protocol'
+import { SAMPLE_LOGO_URL } from './sampleLogo'
 import { downloadBlob, PNG_WIDTH, svgToPngBlob } from './svgExport'
 import { checkUserFontBytes, checkUserFontName, type UserFontProblem } from './userFont'
 import './deathMetalLogoGenerator.css'
@@ -40,22 +41,28 @@ const SOFTWARE: readonly (readonly [string, string, string])[] = [
 
 export function DeathMetalLogoGeneratorPage() {
   const { t } = useTranslation()
-  const [text, setText] = useState('Jashin')
-  const [fontId, setFontId] = useState(DEFAULT_FONT_ID)
+  const [text, setText] = useState(DEFAULT_SETTINGS.text)
+  const [fontId, setFontId] = useState(DEFAULT_SETTINGS.fontId)
   const [userFontName, setUserFontName] = useState<string | null>(null)
   const [userFontProblem, setUserFontProblem] = useState<UserFontProblem | null>(null)
-  const [brutality, setBrutality] = useState(0.5)
-  const [shape, setShape] = useState<LogoShape>('wing')
-  const [drip, setDrip] = useState(0)
-  const [seed, setSeed] = useState(7)
+  const [brutality, setBrutality] = useState(DEFAULT_SETTINGS.brutality)
+  const [shape, setShape] = useState<LogoShape>(DEFAULT_SETTINGS.shape)
+  const [drip, setDrip] = useState(DEFAULT_SETTINGS.drip)
+  const [seed, setSeed] = useState(DEFAULT_SETTINGS.seed)
   const [state, setState] = useState<GeneratorState>({ status: 'loading', step: 'runtime', index: 1, total: LOAD_STEP_COUNT, detail: '' })
   const [readyCount, setReadyCount] = useState(0)
   const [svg, setSvg] = useState<string | null>(null)
+  // Until the first generation answers, the preview shows the sample logo (made beforehand).
+  const [firstAnswered, setFirstAnswered] = useState(false)
+  // Generate without the 300 ms wait for the next request: after a slider is released, and for the
+  // first request after the worker becomes ready (typing still waits).
+  const immediate = useRef(false)
+  const scheduledAtReady = useRef(0)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [benchRunning, setBenchRunning] = useState(false)
   // Created once; the worker itself starts in the effect below (and again after StrictMode's remount).
   const [generator] = useState(() => new LogoGenerator(createWorker, {
-    initialFontUrl: bundledFontUrl(findBundledFont(DEFAULT_FONT_ID)!),
+    initialFontUrl: bundledFontUrl(findBundledFont(DEFAULT_SETTINGS.fontId)!),
     onState: setState,
     onReady: () => setReadyCount(count => count + 1),
   }))
@@ -84,7 +91,11 @@ export function DeathMetalLogoGeneratorPage() {
 
   useEffect(() => {
     if (params === null || benchRunning || readyCount === 0) return
+    const delayMs = immediate.current || scheduledAtReady.current !== readyCount ? 0 : undefined
+    immediate.current = false
+    scheduledAtReady.current = readyCount
     generator.schedule(params, (outcome: GenerationOutcome) => {
+      if (outcome.kind !== 'crashed') setFirstAnswered(true)
       if (outcome.kind === 'done') {
         setSvg(outcome.svg)
         setNotice(outcome.missing.length > 0 ? { kind: 'missing', chars: outcome.missing } : null)
@@ -94,7 +105,7 @@ export function DeathMetalLogoGeneratorPage() {
       } else if (outcome.kind === 'error') {
         setNotice({ kind: outcome.errorKind === 'font' ? 'fontError' : 'generateError', message: outcome.message })
       }
-    })
+    }, delayMs)
     return () => generator.cancelSchedule()
   }, [generator, params, benchRunning, readyCount])
 
@@ -121,7 +132,15 @@ export function DeathMetalLogoGeneratorPage() {
     }
   }
 
+  const commitSlider = (set: (value: number) => void) => (value: number) => {
+    immediate.current = true
+    set(value)
+  }
+
   const loading = state.status === 'loading'
+  // The sample stands in while loading, and after that until the first result arrives (only when
+  // there is something to generate). It is never offered for download: svg stays null.
+  const showSample = svg === null && !firstAnswered && state.status !== 'crashed' && (loading || params !== null)
   return <SitePage className="dml-page" title={t('deathMetalLogo.title')} lead={t('deathMetalLogo.lead')}>
     <div className="dml-layout">
       <section className="dml-controls" aria-label={t('deathMetalLogo.controls')}>
@@ -148,7 +167,7 @@ export function DeathMetalLogoGeneratorPage() {
           </div>}
         </fieldset>
 
-        <Slider label={t('deathMetalLogo.brutality')} value={brutality} onChange={setBrutality} disabled={benchRunning} />
+        <CommitSlider label={t('deathMetalLogo.brutality')} value={brutality} onCommit={commitSlider(setBrutality)} disabled={benchRunning} />
 
         <label className="dml-field">
           <span className="dml-label">{t('deathMetalLogo.shape.label')}</span>
@@ -157,7 +176,7 @@ export function DeathMetalLogoGeneratorPage() {
           </select>
         </label>
 
-        <Slider label={t('deathMetalLogo.drip')} value={drip} onChange={setDrip} disabled={benchRunning} />
+        <CommitSlider label={t('deathMetalLogo.drip')} value={drip} onCommit={commitSlider(setDrip)} disabled={benchRunning} />
 
         <div className="dml-field">
           <label className="dml-label" htmlFor="dml-seed">{t('deathMetalLogo.seed.label')}</label>
@@ -173,7 +192,7 @@ export function DeathMetalLogoGeneratorPage() {
       </section>
 
       <section className="dml-output" aria-live="polite">
-        <StatusLine state={state} onRestart={() => generator.restart()} />
+        {!showSample && <StatusLine state={state} onRestart={() => generator.restart()} />}
         {generationText === '' && <p className="dml-warning">{t('deathMetalLogo.text.empty')}</p>}
         {notice !== null && <p className={notice.kind === 'missing' ? 'dml-warning' : 'dml-error'} role="alert">
           {notice.kind === 'missing' ? t('deathMetalLogo.result.missing', { chars: notice.chars.join(' ') })
@@ -184,7 +203,16 @@ export function DeathMetalLogoGeneratorPage() {
         <div className={'dml-preview' + (state.status === 'generating' ? ' dml-preview-busy' : '')}>
           {svg !== null
             ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={t('deathMetalLogo.result.preview')} />
-            : <span className="dml-placeholder">{loading ? t('deathMetalLogo.status.firstLoad') : t('deathMetalLogo.result.placeholder')}</span>}
+            : showSample
+              ? <>
+                <img className="dml-sample" src={SAMPLE_LOGO_URL} alt={t('deathMetalLogo.result.sampleAlt')} />
+                <span className="dml-sample-badge">{t('deathMetalLogo.result.sampleBadge')}</span>
+                <div className="dml-sample-overlay">
+                  <StatusLine state={state} onRestart={() => generator.restart()} />
+                  <span className="dml-sample-note">{loading ? t('deathMetalLogo.status.firstLoad') : t('deathMetalLogo.result.sampleNote')}</span>
+                </div>
+              </>
+              : <span className="dml-placeholder">{loading ? t('deathMetalLogo.status.firstLoad') : t('deathMetalLogo.result.placeholder')}</span>}
         </div>
         <div className="dml-row">
           <button type="button" disabled={svg === null}
@@ -216,16 +244,6 @@ export function DeathMetalLogoGeneratorPage() {
       <p>{t('deathMetalLogo.credits.skeleton')}</p>
     </section>
   </SitePage>
-}
-
-function Slider({ label, value, onChange, disabled }: {
-  label: string, value: number, onChange: (value: number) => void, disabled: boolean,
-}) {
-  return <label className="dml-field">
-    <span className="dml-label">{label} <output>{value.toFixed(2)}</output></span>
-    <input type="range" min={0} max={1} step={0.01} value={value} disabled={disabled}
-      onChange={event => onChange(Number(event.target.value))} />
-  </label>
 }
 
 function StatusLine({ state, onRestart }: { state: GeneratorState, onRestart: () => void }) {

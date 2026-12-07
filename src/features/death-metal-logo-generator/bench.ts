@@ -8,9 +8,11 @@ import { layoutForText } from './layoutPreset'
 import type { LogoGenerator, ReadyInfo } from './logoGenerator'
 import type { GenerateParams, ResourceEntry } from './protocol'
 
+// The same conditions as tools/death-metal-logo-generator/samples.py. Until 2026-12-07 the first
+// two were 'Jashin' and 'JASHIN'.
 export const BENCH_TEXTS: readonly (readonly [string, string])[] = [
-  ['Jashin', 'pirata-one'],
-  ['JASHIN', 'new-rocker'],
+  ['indiviJewel', 'pirata-one'],
+  ['INDIVIJEWEL', 'new-rocker'],
   ['INDIVI\nJEWEL\nKEYS', 'new-rocker'],
 ]
 export const BENCH_BRUTALITIES = [0.5, 1.0] as const

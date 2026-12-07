@@ -23,11 +23,19 @@ FONTS = {
     "UnifrakturMaguntia": FONT_DIR / "unifraktur-maguntia" / "UnifrakturMaguntia-Book.ttf",
     "Metal Mania": FONT_DIR / "metal-mania" / "MetalMania-Regular.ttf",
 }
+# 画面のフォントの id(src/features/death-metal-logo-generator/bundledFonts.ts)→ 上の名前
+FONT_NAMES_BY_ID = {
+    "pirata-one": "Pirata One",
+    "new-rocker": "New Rocker",
+    "unifraktur-maguntia": "UnifrakturMaguntia",
+    "metal-mania": "Metal Mania",
+}
 
-# 計測の 3 つの文字列(依頼で指定された条件)
+# 計測の 3 つの文字列(画面の ?bench と同じ。src/features/death-metal-logo-generator/bench.ts)。
+# 2026-12-07 の第 3 段階で "Jashin" / "JASHIN" から "indiviJewel" / "INDIVIJEWEL" に変えた
 TEXTS = [
-    ("Jashin", "Pirata One"),
-    ("JASHIN", "New Rocker"),
+    ("indiviJewel", "Pirata One"),
+    ("INDIVIJEWEL", "New Rocker"),
     ("INDIVI\nJEWEL\nKEYS", "New Rocker"),
 ]
 BRUTALITIES = (0.5, 1.0)

@@ -45,6 +45,9 @@ export const deathMetalLogo = {
     result: {
       preview: '生成したロゴ',
       placeholder: 'ここにロゴが表示されます。',
+      sampleAlt: '見本のロゴ(既定の設定で作ったもの)',
+      sampleBadge: '見本',
+      sampleNote: '準備ができたら、入力した内容でロゴを作ります。',
       missing: 'フォントにない文字を飛ばしました: {{chars}}',
       noGlyphs: 'このフォントには、入力した文字がひとつもありません。ほかのフォントを選んでください。',
       generateError: 'ロゴを生成できませんでした: {{message}}',

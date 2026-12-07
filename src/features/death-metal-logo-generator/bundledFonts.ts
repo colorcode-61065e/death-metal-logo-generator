@@ -39,8 +39,6 @@ export const BUNDLED_FONTS: readonly BundledFont[] = [
   },
 ]
 
-export const DEFAULT_FONT_ID = 'pirata-one'
-
 export function bundledFontUrl(font: BundledFont): string {
   return `${FONT_BASE_PATH}/${font.file}`
 }

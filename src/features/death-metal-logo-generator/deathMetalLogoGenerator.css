@@ -1,5 +1,9 @@
 .dml-layout { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 28px; align-items: start; margin-bottom: 32px; }
-@media (max-width: 760px) { .dml-layout { grid-template-columns: 1fr; } }
+/* On a narrow screen the preview comes first, so the sample logo is in view while loading. */
+@media (max-width: 760px) {
+  .dml-layout { grid-template-columns: 1fr; }
+  .dml-output { order: -1; }
+}
 
 .dml-controls { display: grid; gap: 16px; }
 .dml-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -36,6 +40,7 @@
 .dml-warning { border: 1px solid var(--ij-color-warning-border); background: var(--ij-color-warning-soft); }
 .dml-error { border: 1px solid var(--ij-color-danger-border); background: var(--ij-color-danger-soft); }
 .dml-preview {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 260px;
@@ -45,6 +50,35 @@
 }
 .dml-preview img { display: block; width: 100%; height: auto; }
 .dml-preview-busy img { opacity: 0.6; transition: opacity 0.2s; }
+/* The sample logo while loading: faded, labelled, with the progress laid over it. */
+.dml-preview .dml-sample { opacity: 0.32; }
+.dml-sample-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border: 1px solid #5a5a5a;
+  border-radius: var(--ij-radius-tooltip);
+  background: rgba(12, 12, 12, 0.8);
+  color: #d8d8d8;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.dml-sample-overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  background: linear-gradient(to top, rgba(12, 12, 12, 0.92) 60%, rgba(12, 12, 12, 0));
+  color: #e4e4e4;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.dml-sample-overlay .dml-status { color: #e4e4e4; }
+.dml-sample-note { color: #b4b4b4; }
 .dml-placeholder { padding: 24px; color: #9a9a9a; font-size: 14px; text-align: center; }
 
 .dml-bench { display: grid; gap: 8px; padding: 12px 16px; border: 1px dashed var(--ij-color-border-strong); border-radius: var(--ij-radius-panel); }

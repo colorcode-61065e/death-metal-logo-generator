@@ -4,7 +4,7 @@ import { checkUserFontBytes, checkUserFontName } from './userFont'
 
 describe('text placement', () => {
   it('uses the reference values for one and three lines and the midpoint for two', () => {
-    expect(layoutForText('Jashin')).toEqual({ textWidth: 0.68, fill: 0.42, height: 640 })
+    expect(layoutForText('indiviJewel')).toEqual({ textWidth: 0.68, fill: 0.42, height: 640 })
     expect(layoutForText('A\nB')).toEqual({ textWidth: 0.65, fill: 0.52, height: 730 })
     expect(layoutForText('INDIVI\nJEWEL\nKEYS')).toEqual({ textWidth: 0.62, fill: 0.62, height: 820 })
   })

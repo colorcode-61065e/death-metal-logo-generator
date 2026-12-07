@@ -44,6 +44,9 @@ export const deathMetalLogo = {
     },
     result: {
       preview: 'Generated logo',
+      sampleAlt: 'Sample logo (made with the default settings)',
+      sampleBadge: 'Sample',
+      sampleNote: 'When the generator is ready, it makes a logo from your input.',
       placeholder: 'The logo appears here.',
       missing: 'Skipped characters the font does not have: {{chars}}',
       noGlyphs: 'This font has none of the characters you entered. Choose another font.',
