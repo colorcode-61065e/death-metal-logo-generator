@@ -39,6 +39,7 @@ A web app that turns text into a death-metal-style logo by geometric processing 
 - React 19 / TypeScript / Vite、Web Worker
 - Vitest
 - Cloudflare Workers の静的アセットで配信(設定は `wrangler.jsonc`)。ビルドした `dist/` をそのまま配信し、ファイルのないパスには `index.html` を返す(SPA)
+- main にマージすると、Cloudflare Workers Builds(Git 連携)で自動デプロイされる。PR のブランチではプレビューが作られる
 - フォントのキャッシュ期間は `public/_headers` で指定
 
 ```
