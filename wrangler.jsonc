@@ -1,10 +1,12 @@
 // Cloudflare Workers (static assets). The build writes the app to dist/; every path that is not a
 // file there serves index.html, and the app resolves the path itself.
+// "previews" is for PR previews (wrangler preview); it can stay empty because the app uses no bindings.
 {
   "name": "death-metal-logo-generator",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
-  }
+  },
+  "previews": {}
 }

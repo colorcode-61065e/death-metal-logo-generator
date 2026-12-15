@@ -1,5 +1,6 @@
-# Cloudflare Pages response headers. Only paths listed here are changed; everything else keeps
-# the Pages defaults.
+# Response headers for the static assets served by Cloudflare Workers (see wrangler.jsonc). Vite
+# copies this file into dist/. Only paths listed here are changed; everything else keeps the
+# default headers.
 
 # Bundled fonts and their OFL.txt. The file names carry no content hash, so they are not
 # immutable; the folder name carries a version (v1) and a changed font goes into a new folder.
