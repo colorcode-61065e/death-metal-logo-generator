@@ -38,7 +38,8 @@ A web app that turns text into a death-metal-style logo by geometric processing 
 - Python(NumPy / SciPy / shapely / fontTools / Pillow)を Pyodide で実行
 - React 19 / TypeScript / Vite、Web Worker
 - Vitest
-- Cloudflare Pages でホスティング
+- Cloudflare Workers の静的アセットで配信(設定は `wrangler.jsonc`)。ビルドした `dist/` をそのまま配信し、ファイルのないパスには `index.html` を返す(SPA)
+- フォントのキャッシュ期間は `public/_headers` で指定
 
 ```
 src/features/death-metal-logo-generator/
@@ -49,6 +50,8 @@ src/features/death-metal-logo-generator/
 tools/death-metal-logo-generator/
   reference/              Python の試作
   pyodide/run.mjs         サイトと同じ Pyodide を Node で動かす検証用
+  bench.py                ?bench と同じ 12 条件の計測と SHA-256
+  make_sample_logo.py     見本のロゴを作り直す
 ```
 
 ## 開発
@@ -64,6 +67,42 @@ npm run build
 ```
 
 Pyodide とパッケージは実行時に jsDelivr の CDN から読み込みます。`?bench` を付けて開くと計測パネルが出ます。
+
+### ベンチ
+
+`tools/death-metal-logo-generator/pyodide/run.mjs` は、サイトと同じ Pyodide を Node で動かすためのものです。手元で出したロゴがサイトと同じになります(手元の Python では GEOS の版が違い、少しずれます)。Node だけで動き、Python の環境は要りません。
+
+リポジトリのルートで実行します(PowerShell の例)。
+
+```powershell
+node tools\death-metal-logo-generator\pyodide\run.mjs tools\death-metal-logo-generator\bench.py
+```
+
+- 初回は Pyodide とパッケージ(約 25 MiB)を jsDelivr から `tools/death-metal-logo-generator/.pyodide-cache/` に取得します(Git の管理外)。
+- 結果は `tools/death-metal-logo-generator/out/` に出ます(`bench_pyodide.md`、`hashes_pyodide.json`、`svg-pyodide/`)。
+
+12 条件の SVG の SHA-256(先頭 12 桁)は次のとおりです。サイトを `?bench` 付きで開いたときの値と一致します(2026-12-15 に Windows の Node で確認)。
+
+| 文字列 | フォント | ブルータル度 | 液だれ | SHA-256(先頭 12 桁) |
+|---|---|---|---|---|
+| `indiviJewel` | Pirata One | 0.5 | 0.0 | `64305ea1183c` |
+| `indiviJewel` | Pirata One | 0.5 | 0.6 | `0ea8477ef8fd` |
+| `indiviJewel` | Pirata One | 1.0 | 0.0 | `c57cbe6006c3` |
+| `indiviJewel` | Pirata One | 1.0 | 0.6 | `c08b40a42368` |
+| `INDIVIJEWEL` | New Rocker | 0.5 | 0.0 | `8f83a5414d99` |
+| `INDIVIJEWEL` | New Rocker | 0.5 | 0.6 | `0d8880f5de1e` |
+| `INDIVIJEWEL` | New Rocker | 1.0 | 0.0 | `31c17f0d07ae` |
+| `INDIVIJEWEL` | New Rocker | 1.0 | 0.6 | `c59aaad141f5` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.0 | `ea4f583142aa` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.6 | `0120277bc2f9` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.0 | `98ab3898f52a` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.6 | `8c3ff13e2642` |
+
+`brutal_logo.py`、`defaultSettings.json`、同梱フォント、Pyodide の版のどれかを変えると、この値は変わります。そのときは、この表と見本のロゴを一緒に更新してください。見本のロゴ(`src/features/death-metal-logo-generator/sample/` の `sample-logo.svg` と `sample-logo.json`)は次のコマンドで作り直します。
+
+```powershell
+node tools\death-metal-logo-generator\pyodide\run.mjs tools\death-metal-logo-generator\make_sample_logo.py
+```
 
 ## ライセンス
 
