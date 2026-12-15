@@ -90,3 +90,6 @@
 .dml-credits ul { margin: 0 0 12px; padding-left: 1.2em; font-size: 14px; }
 .dml-credits p { font-size: 14px; color: var(--ij-color-text-muted); }
 .dml-credits a { color: var(--ij-color-accent-text); }
+
+/* A checkbox with its label on one line. */
+.dml-check { display: flex; align-items: center; gap: 8px; }

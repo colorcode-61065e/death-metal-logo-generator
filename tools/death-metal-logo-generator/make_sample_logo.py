@@ -41,7 +41,8 @@ def main():
     layout = samples.layout_for(text)
     font = samples.FONTS[samples.FONT_NAMES_BY_ID[settings["fontId"]]]
     svg = module.generate_svg(text, str(font), brutality=settings["brutality"], shape=settings["shape"],
-                              seed=settings["seed"], drip=settings["drip"], **layout)
+                              seed=settings["seed"], drip=settings["drip"],
+                              thick=settings["thick"], web=settings["web"], **layout)
     digest = hashlib.sha256(svg.encode("utf-8")).hexdigest()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)

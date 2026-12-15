@@ -82,22 +82,22 @@ node tools\death-metal-logo-generator\pyodide\run.mjs tools\death-metal-logo-gen
 - 初回は Pyodide とパッケージ(約 25 MiB)を jsDelivr から `tools/death-metal-logo-generator/.pyodide-cache/` に取得します(Git の管理外)。
 - 結果は `tools/death-metal-logo-generator/out/` に出ます(`bench_pyodide.md`、`hashes_pyodide.json`、`svg-pyodide/`)。
 
-12 条件の SVG の SHA-256(先頭 12 桁)は次のとおりです。サイトを `?bench` 付きで開いたときの値と一致します(2026-12-15 に Linux の Node で確認。フォントを入れ替える前の 12 個は、Windows の Node でも同じ値でした)。
+12 条件の SVG の SHA-256(先頭 12 桁)は次のとおりです。サイトを `?bench` 付きで開いたときの値と一致します(2026-12-16 に Linux の Node で確認。太い棘あり・糸なしの値です)。
 
 | 文字列 | フォント | ブルータル度 | 液だれ | SHA-256(先頭 12 桁) |
 |---|---|---|---|---|
-| `indiviJewel` | Jolly Lodger | 0.5 | 0.0 | `623f741f9123` |
-| `indiviJewel` | Jolly Lodger | 0.5 | 0.6 | `af10784a81c7` |
-| `indiviJewel` | Jolly Lodger | 1.0 | 0.0 | `52dd62e7dc6d` |
-| `indiviJewel` | Jolly Lodger | 1.0 | 0.6 | `29e8f298fc71` |
-| `INDIVIJEWEL` | New Rocker | 0.5 | 0.0 | `8f83a5414d99` |
-| `INDIVIJEWEL` | New Rocker | 0.5 | 0.6 | `0d8880f5de1e` |
-| `INDIVIJEWEL` | New Rocker | 1.0 | 0.0 | `31c17f0d07ae` |
-| `INDIVIJEWEL` | New Rocker | 1.0 | 0.6 | `c59aaad141f5` |
-| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.0 | `ea4f583142aa` |
-| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.6 | `0120277bc2f9` |
-| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.0 | `98ab3898f52a` |
-| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.6 | `8c3ff13e2642` |
+| `indiviJewel` | Jolly Lodger | 0.5 | 0.0 | `792f0aece57b` |
+| `indiviJewel` | Jolly Lodger | 0.5 | 0.6 | `efb4a2e46245` |
+| `indiviJewel` | Jolly Lodger | 1.0 | 0.0 | `4a305490e37b` |
+| `indiviJewel` | Jolly Lodger | 1.0 | 0.6 | `e1efcfc0da66` |
+| `INDIVIJEWEL` | New Rocker | 0.5 | 0.0 | `3f1c57b3edf2` |
+| `INDIVIJEWEL` | New Rocker | 0.5 | 0.6 | `c04c6e2f4fc0` |
+| `INDIVIJEWEL` | New Rocker | 1.0 | 0.0 | `75158ea464bb` |
+| `INDIVIJEWEL` | New Rocker | 1.0 | 0.6 | `6d2c26ffad94` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.0 | `dfbf86e234a3` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 0.5 | 0.6 | `720621b9af95` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.0 | `6bbd4ff5d970` |
+| `INDIVI\nJEWEL\nKEYS` | New Rocker | 1.0 | 0.6 | `dba0f2571692` |
 
 `brutal_logo.py`、`defaultSettings.json`、同梱フォント、Pyodide の版のどれかを変えると、この値は変わります。そのときは、この表と見本のロゴを一緒に更新してください。見本のロゴ(`src/features/death-metal-logo-generator/sample/` の `sample-logo.svg` と `sample-logo.json`)は次のコマンドで作り直します。
 

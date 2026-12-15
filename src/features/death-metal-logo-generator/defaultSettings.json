@@ -4,5 +4,7 @@
   "brutality": 0.5,
   "shape": "wing",
   "drip": 0,
+  "thick": true,
+  "web": 0,
   "seed": 7
 }

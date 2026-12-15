@@ -48,6 +48,8 @@ export function DeathMetalLogoGeneratorPage() {
   const [brutality, setBrutality] = useState(DEFAULT_SETTINGS.brutality)
   const [shape, setShape] = useState<LogoShape>(DEFAULT_SETTINGS.shape)
   const [drip, setDrip] = useState(DEFAULT_SETTINGS.drip)
+  const [thick, setThick] = useState(DEFAULT_SETTINGS.thick)
+  const [web, setWeb] = useState(DEFAULT_SETTINGS.web)
   const [seed, setSeed] = useState(DEFAULT_SETTINGS.seed)
   const [state, setState] = useState<GeneratorState>({ status: 'loading', step: 'runtime', index: 1, total: LOAD_STEP_COUNT, detail: '' })
   const [readyCount, setReadyCount] = useState(0)
@@ -85,9 +87,9 @@ export function DeathMetalLogoGeneratorPage() {
     return {
       text: generationText,
       font: bundled !== undefined ? { kind: 'bundled', id: bundled.id, url: bundledFontUrl(bundled) } : { kind: 'user' },
-      brutality, shape, seed, drip, ...layoutForText(generationText),
+      brutality, shape, seed, drip, thick, web, ...layoutForText(generationText),
     }
-  }, [generationText, fontId, userFontName, brutality, shape, seed, drip])
+  }, [generationText, fontId, userFontName, brutality, shape, seed, drip, thick, web])
 
   useEffect(() => {
     if (params === null || benchRunning || readyCount === 0) return
@@ -178,6 +180,13 @@ export function DeathMetalLogoGeneratorPage() {
         </label>
 
         <CommitSlider label={t('deathMetalLogo.drip')} value={drip} onCommit={commitSlider(setDrip)} disabled={benchRunning} />
+
+        <CommitSlider label={t('deathMetalLogo.web')} value={web} onCommit={commitSlider(setWeb)} disabled={benchRunning} />
+
+        <label className="dml-check">
+          <input type="checkbox" checked={thick} onChange={event => setThick(event.target.checked)} disabled={benchRunning} />
+          <span className="dml-label">{t('deathMetalLogo.thick')}</span>
+        </label>
 
         <div className="dml-field">
           <label className="dml-label" htmlFor="dml-seed">{t('deathMetalLogo.seed.label')}</label>

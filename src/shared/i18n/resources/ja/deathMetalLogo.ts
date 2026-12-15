@@ -29,6 +29,8 @@ export const deathMetalLogo = {
       circle: '円(circle)',
     },
     drip: '液だれ',
+    web: '糸',
+    thick: '太い棘',
     seed: {
       label: 'シード',
       random: 'ランダム',

@@ -40,6 +40,7 @@ def _dml_generate(args_json):
     t0 = time.perf_counter()
     svg = brutal_logo.generate_svg(
         a["text"], a["font_path"], brutality=a["brutality"], shape=a["shape"], seed=a["seed"], drip=a["drip"],
+        thick=a["thick"], web=a["web"],
         text_width=a["text_width"], fill=a["fill"], height=a["height"])
     ms = (time.perf_counter() - t0) * 1000
     return json.dumps({"status": "ok", "svg": svg, "missing": missing, "python_ms": ms})
@@ -129,7 +130,7 @@ async function runGenerate(id: number, params: GenerateParams) {
   const t0 = performance.now()
   const out = JSON.parse(generate!(JSON.stringify({
     text: params.text, font_path: fontFile, brutality: params.brutality, shape: params.shape, seed: params.seed,
-    drip: params.drip, text_width: params.textWidth, fill: params.fill, height: params.height,
+    drip: params.drip, thick: params.thick, web: params.web, text_width: params.textWidth, fill: params.fill, height: params.height,
   }))) as { status: 'ok', svg: string, missing: string[], python_ms: number }
     | { status: 'no-glyphs', missing: string[] } | { status: 'bad-font', message: string }
   const workerMs = performance.now() - t0

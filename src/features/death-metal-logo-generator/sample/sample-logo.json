@@ -5,6 +5,8 @@
     "brutality": 0.5,
     "shape": "wing",
     "drip": 0,
+    "thick": true,
+    "web": 0,
     "seed": 7
   },
   "layout": {
@@ -12,7 +14,7 @@
     "fill": 0.42,
     "height": 640.0
   },
-  "sha256": "623f741f9123cbd43c4b6afa566982f177f06694b1b0688de34003b11160e52c",
+  "sha256": "792f0aece57b3baf5cf8d65b321d714713aa098b05a4e9baeeb975f128793fdd",
   "pyodide": "314.0.8",
   "madeBy": "tools/death-metal-logo-generator/make_sample_logo.py"
 }

@@ -29,6 +29,8 @@ export const deathMetalLogo = {
       circle: 'Circle',
     },
     drip: 'Drip',
+    web: 'Threads',
+    thick: 'Thick spikes',
     seed: {
       label: 'Seed',
       random: 'Random',

@@ -14,6 +14,10 @@ export interface GenerateParams {
   readonly shape: LogoShape
   readonly seed: number
   readonly drip: number
+  /** Whether the few large, mirrored spikes are grown. */
+  readonly thick: boolean
+  /** Amount of thin threads between parts of the logo, 0..1. 0 draws none. */
+  readonly web: number
   readonly textWidth: number
   readonly fill: number
   readonly height: number

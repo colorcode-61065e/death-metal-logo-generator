@@ -12,6 +12,8 @@ export interface DefaultSettings {
   readonly brutality: number
   readonly shape: LogoShape
   readonly drip: number
+  readonly thick: boolean
+  readonly web: number
   readonly seed: number
 }
 
