@@ -82,14 +82,14 @@ node tools\death-metal-logo-generator\pyodide\run.mjs tools\death-metal-logo-gen
 - 初回は Pyodide とパッケージ(約 25 MiB)を jsDelivr から `tools/death-metal-logo-generator/.pyodide-cache/` に取得します(Git の管理外)。
 - 結果は `tools/death-metal-logo-generator/out/` に出ます(`bench_pyodide.md`、`hashes_pyodide.json`、`svg-pyodide/`)。
 
-12 条件の SVG の SHA-256(先頭 12 桁)は次のとおりです。サイトを `?bench` 付きで開いたときの値と一致します(2026-12-15 に Windows の Node で確認)。
+12 条件の SVG の SHA-256(先頭 12 桁)は次のとおりです。サイトを `?bench` 付きで開いたときの値と一致します(2026-12-15 に Linux の Node で確認。フォントを入れ替える前の 12 個は、Windows の Node でも同じ値でした)。
 
 | 文字列 | フォント | ブルータル度 | 液だれ | SHA-256(先頭 12 桁) |
 |---|---|---|---|---|
-| `indiviJewel` | Pirata One | 0.5 | 0.0 | `64305ea1183c` |
-| `indiviJewel` | Pirata One | 0.5 | 0.6 | `0ea8477ef8fd` |
-| `indiviJewel` | Pirata One | 1.0 | 0.0 | `c57cbe6006c3` |
-| `indiviJewel` | Pirata One | 1.0 | 0.6 | `c08b40a42368` |
+| `indiviJewel` | Jolly Lodger | 0.5 | 0.0 | `623f741f9123` |
+| `indiviJewel` | Jolly Lodger | 0.5 | 0.6 | `af10784a81c7` |
+| `indiviJewel` | Jolly Lodger | 1.0 | 0.0 | `52dd62e7dc6d` |
+| `indiviJewel` | Jolly Lodger | 1.0 | 0.6 | `29e8f298fc71` |
 | `INDIVIJEWEL` | New Rocker | 0.5 | 0.0 | `8f83a5414d99` |
 | `INDIVIJEWEL` | New Rocker | 0.5 | 0.6 | `0d8880f5de1e` |
 | `INDIVIJEWEL` | New Rocker | 1.0 | 0.0 | `31c17f0d07ae` |
@@ -108,5 +108,5 @@ node tools\death-metal-logo-generator\pyodide\run.mjs tools\death-metal-logo-gen
 ## ライセンス
 
 - ソースコード: [MIT License](LICENSE)
-- 同梱フォント(`public/fonts/`): SIL Open Font License 1.1。各フォルダの `OFL.txt` を参照してください。
+- 同梱フォント(`public/fonts/`): SIL Open Font License 1.1。各フォルダの `OFL.txt` を参照してください。ファイルは [google/fonts](https://github.com/google/fonts) の `ofl/` から加工せずに持ってきたものです。Grenze ExtraBold だけは google/fonts に可変フォントしかないので、作者のリポジトリ([Omnibus-Type/Grenze](https://github.com/Omnibus-Type/Grenze) の `fonts/ttf`)のファイルを使っています。
 - 実行時に読み込むソフトウェア(Pyodide、NumPy など)のライセンスは、アプリ内のクレジットに記載しています。

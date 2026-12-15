@@ -1,7 +1,7 @@
 {
   "settings": {
     "text": "indiviJewel",
-    "fontId": "pirata-one",
+    "fontId": "jolly-lodger",
     "brutality": 0.5,
     "shape": "wing",
     "drip": 0,
@@ -12,7 +12,7 @@
     "fill": 0.42,
     "height": 640.0
   },
-  "sha256": "64305ea1183cabb984fd7f1a4d77aaf68c1469726aff96e98556fd1ec4d58690",
+  "sha256": "623f741f9123cbd43c4b6afa566982f177f06694b1b0688de34003b11160e52c",
   "pyodide": "314.0.8",
   "madeBy": "tools/death-metal-logo-generator/make_sample_logo.py"
 }

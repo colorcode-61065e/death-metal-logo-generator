@@ -15,26 +15,44 @@ TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parents[1]
 MODULE_DIR = REPO_ROOT / "src" / "features" / "death-metal-logo-generator" / "python"
 REFERENCE_DIR = TOOLS_DIR / "reference"
-FONT_DIR = REPO_ROOT / "public" / "fonts" / "v1"
+FONT_DIR = REPO_ROOT / "public" / "fonts" / "v2"
 
 FONTS = {
-    "Pirata One": FONT_DIR / "pirata-one" / "PirataOne-Regular.ttf",
+    "Jolly Lodger": FONT_DIR / "jolly-lodger" / "JollyLodger-Regular.ttf",
+    "Caesar Dressing": FONT_DIR / "caesar-dressing" / "CaesarDressing-Regular.ttf",
+    "Mouse Memoirs": FONT_DIR / "mouse-memoirs" / "MouseMemoirs-Regular.ttf",
+    "Amarante": FONT_DIR / "amarante" / "Amarante-Regular.ttf",
     "New Rocker": FONT_DIR / "new-rocker" / "NewRocker-Regular.ttf",
-    "UnifrakturMaguntia": FONT_DIR / "unifraktur-maguntia" / "UnifrakturMaguntia-Book.ttf",
     "Metal Mania": FONT_DIR / "metal-mania" / "MetalMania-Regular.ttf",
+    "Caveat Brush": FONT_DIR / "caveat-brush" / "CaveatBrush-Regular.ttf",
+    "Germania One": FONT_DIR / "germania-one" / "GermaniaOne-Regular.ttf",
+    "Lacquer": FONT_DIR / "lacquer" / "Lacquer-Regular.ttf",
+    "Girassol": FONT_DIR / "girassol" / "Girassol-Regular.ttf",
+    "Grenze ExtraBold": FONT_DIR / "grenze" / "Grenze-ExtraBold.ttf",
+    "Covered By Your Grace": FONT_DIR / "covered-by-your-grace" / "CoveredByYourGrace.ttf",
 }
 # 画面のフォントの id(src/features/death-metal-logo-generator/bundledFonts.ts)→ 上の名前
 FONT_NAMES_BY_ID = {
-    "pirata-one": "Pirata One",
+    "jolly-lodger": "Jolly Lodger",
+    "caesar-dressing": "Caesar Dressing",
+    "mouse-memoirs": "Mouse Memoirs",
+    "amarante": "Amarante",
     "new-rocker": "New Rocker",
-    "unifraktur-maguntia": "UnifrakturMaguntia",
     "metal-mania": "Metal Mania",
+    "caveat-brush": "Caveat Brush",
+    "germania-one": "Germania One",
+    "lacquer": "Lacquer",
+    "girassol": "Girassol",
+    "grenze": "Grenze ExtraBold",
+    "covered-by-your-grace": "Covered By Your Grace",
 }
 
 # 計測の 3 つの文字列(画面の ?bench と同じ。src/features/death-metal-logo-generator/bench.ts)。
-# 2026-12-07 の第 3 段階で "Jashin" / "JASHIN" から "indiviJewel" / "INDIVIJEWEL" に変えた
+# 2026-12-07 の第 3 段階で "Jashin" / "JASHIN" から "indiviJewel" / "INDIVIJEWEL" に変えた。
+# 2026-12-15 にフォントを v2 に入れ替え、1 つ目のフォントを Pirata One(それまでの既定)から
+# Jolly Lodger(新しい既定)に変えた
 TEXTS = [
-    ("indiviJewel", "Pirata One"),
+    ("indiviJewel", "Jolly Lodger"),
     ("INDIVIJEWEL", "New Rocker"),
     ("INDIVI\nJEWEL\nKEYS", "New Rocker"),
 ]
