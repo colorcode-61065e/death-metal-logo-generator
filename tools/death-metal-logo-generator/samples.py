@@ -15,7 +15,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parents[1]
 MODULE_DIR = REPO_ROOT / "src" / "features" / "death-metal-logo-generator" / "python"
 REFERENCE_DIR = TOOLS_DIR / "reference"
-FONT_DIR = REPO_ROOT / "public" / "apps" / "death-metal-logo-generator" / "fonts" / "v1"
+FONT_DIR = REPO_ROOT / "public" / "fonts" / "v1"
 
 FONTS = {
     "Pirata One": FONT_DIR / "pirata-one" / "PirataOne-Regular.ttf",
