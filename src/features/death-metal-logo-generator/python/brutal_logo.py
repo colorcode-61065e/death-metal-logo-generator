@@ -29,7 +29,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from shapely import affinity
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 from shapely.prepared import prep
@@ -639,6 +639,7 @@ class Occupancy:
         hh, ww = min(hh, h - r0), min(ww, w - c0)
         self.grid[r0:r0 + hh, c0:c0 + ww][R.mask[:hh, :ww]] = -1
         self.symmetric = symmetric
+        self.text = text_geom  # 「文字」として書き込んだ形(対称モードでは鏡映しも含む)
 
     def cell(self, p):
         r, c = int(round(self.y1 - p[1])), int(round(p[0] - self.x0))
@@ -663,6 +664,18 @@ class Occupancy:
             if self.symmetric and mirror:
                 self._stamp((-p[0], p[1]), w / 2 + gap, pid)
 
+    def block(self, geom, value=-2):
+        """geom の内側の空きマスに value を書き込む(-2 = 棘を入れない領域)"""
+        if geom.is_empty:
+            return
+        R = rasterize(geom, scale=1.0, pad=0)
+        r0, c0 = int(round(self.y1 - R.y1)), int(round(R.x0 - self.x0))
+        h, w = self.grid.shape
+        ra, ca = max(r0, 0), max(c0, 0)
+        sub = self.grid[ra:min(r0 + R.mask.shape[0], h), ca:min(c0 + R.mask.shape[1], w)]
+        mask = R.mask[ra - r0:ra - r0 + sub.shape[0], ca - c0:ca - c0 + sub.shape[1]]
+        sub[mask & (sub == 0)] = value
+
 
 class Grower:
     def __init__(self, envelope, P, occ=None):
@@ -671,6 +684,8 @@ class Grower:
         self.half_h = (envelope.bounds[3] - envelope.bounds[1]) / 2
         self.P = P
         self.occ = occ
+        self.trace = None        # リストを入れると、伸ばした棘の (中心線, 太さ) を記録する
+        self.trace_extra = None  # リストを入れると、幹に付けた小さな棘のポリゴンを記録する
 
     def free(self, q, pid, left_text):
         """q に進んでよいか: 外形の内側で、ほかの棘に近すぎず、
@@ -680,6 +695,8 @@ class Grower:
         if self.occ is None:
             return True
         v = self.occ.cell(q)
+        if v == -2:
+            return False  # 棘を入れない領域(文字の穴や開口部)
         if v == -1:
             return not left_text
         return v == 0 or v == pid
@@ -692,7 +709,7 @@ class Grower:
         L = s[-1]
         w = w0 * (1 - P.body_taper * s / L)                                # ゆるやかに細くなる胴
         w = w * (1 + P.flare * np.exp(-s / (1.2 * w0)))                    # 付け根の膨らみ
-        for ku, amp, _ in knots:
+        for ku, amp, _ in (knots if getattr(P, "knot_bulge", True) else ()):
             w = w * (1 + amp * np.exp(-((s - ku * L) / (0.9 * w0)) ** 2))   # 節
         child = {}
         for idx, _, _, r in branches:
@@ -820,8 +837,13 @@ class Grower:
         if self.occ is not None:
             self.occ.mark(spine, widths, pid, P.gap, mirror=twin)
         polys = [stroke_polygon(spine, widths)]
+        if self.trace is not None:
+            self.trace.append((spine, widths))
         if P.gnarly:
-            polys += self.thorn_polygons(spine, widths, thorns, sgn)
+            extra = self.thorn_polygons(spine, widths, thorns, sgn)
+            if self.trace_extra is not None:
+                self.trace_extra += extra
+            polys += extra
         for idx, a, L, r in branches:
             if idx < len(spine) - 2:
                 cw = child_w.get(idx, widths[idx] * r)
@@ -1042,6 +1064,268 @@ def make_logo(text, font_path, brutality=0.5, shape="wing", seed=0, symmetric=Tr
 
 
 # ============================================================
+# 6. 組み立て(新しい方式): 太い棘と小さい棘でルールを分ける
+# ============================================================
+# 2026-12-16 に比較用に入れた方式。generate_svg() はこちらを使う(make_logo は以前の方式)。
+#   - 文字は 1 文字ずつ形を持っておく(歪め方は以前と同じ)。文字ごとの穴と開口部には太い棘を入れない
+#   - 太い棘: 本数は少なく、左右対称。セリフが付きうる場所と向き(画の端で、画の向きにほぼ直角)から
+#     生え始め、そのあと外形の輪郭上の点へ向かう。根元は画の芯に置き、太さは画の太さをもとにする。
+#     右側は、左の棘の中心線を鏡映しにし、根元側だけ右の文字の芯へつなぎ直してから形にする
+#   - 小さい棘: 画の端、上下の縁、左右の縁から出す。根元が太く、短い。左右で別々に生やし、文字をまたいでよい
+#   - 糸: 輪郭の 2 点をつなぐ、たるんだ細い弧。量(web)は液だれと同じく、ブルータル度とは別に指定する
+#   - 全体のクロージングはせず、太い棘の付け根だけ丸くつなぐ
+def text_to_glyphs(text, font_path, tracking=0.0, line_gap=0.0):
+    """text_to_geometry と同じ並べ方で、文字ごとのポリゴンのリストを返す(空白など形のない文字は含まない)"""
+    font = TTFont(font_path)
+    gs = font.getGlyphSet()
+    cmap = font.getBestCmap()
+    upm = font["head"].unitsPerEm
+    hmtx = font["hmtx"]
+    lines = []
+    for line in text.split("\n"):
+        x, parts = 0.0, []
+        for ch in line:
+            gname = cmap.get(ord(ch))
+            if gname is None:
+                continue
+            pen = FlattenPen(gs)
+            gs[gname].draw(pen)
+            g = contours_to_geometry(pen.contours)
+            if not g.is_empty:
+                parts.append(affinity.translate(g, x, 0))
+            x += hmtx[gname][0] + tracking * upm
+        if parts:
+            lines.append(parts)
+    bounds = [unary_union(parts).bounds for parts in lines]
+    target_w = max(b[2] - b[0] for b in bounds)
+    out, y = [], 0.0
+    for parts, (minx, miny, maxx, maxy) in zip(lines, bounds):
+        s = min(target_w / (maxx - minx), 1.6)  # 短い行が巨大になりすぎないように
+        w2, h2 = (maxx - minx) * s, (maxy - miny) * s
+        dx, dy = -(minx + w2 / 2), y - maxy
+        out += [affinity.translate(affinity.scale(g, s, s, origin=(minx, maxy)), dx, dy) for g in parts]
+        y = y - h2 - h2 * line_gap
+    return out
+
+
+def warp_parts(parts, kind, height, text_width=0.78, fill=0.55, warp=0.7):
+    """warp_into_envelope と同じ変形を、文字ごとのポリゴンにかける(変形の範囲は全体でそろえる)"""
+    b = np.array([p.bounds for p in parts])
+    minx, miny, maxx, maxy = b[:, 0].min(), b[:, 1].min(), b[:, 2].max(), b[:, 3].max()
+    half_w = text_width * W / 2
+    nat_half_h = (maxy - miny) / (maxx - minx) * half_w
+
+    def f(c):
+        u = (c[:, 0] - minx) / (maxx - minx) * 2 - 1
+        v = (c[:, 1] - miny) / (maxy - miny)
+        X = u * half_w
+        top, bot = envelope_profile(kind, X / (W / 2), ornament=False)
+        t = (1 - warp) * nat_half_h + warp * fill * top * height / 2
+        bb = (1 - warp) * -nat_half_h + warp * fill * bot * height / 2
+        t = np.minimum(t, 0.85 * top * height / 2)
+        bb = np.maximum(bb, 0.85 * bot * height / 2)
+        return np.column_stack([X, bb + v * (t - bb)])
+
+    return [clean(shapely.transform(shapely.segmentize(p, 3.0), f)) for p in parts]
+
+
+def side_seeds(geom, spacing, seed, R, dist):
+    """左向き・右向きの縁から横に伸ばす小さい棘の出発点。face_seeds の横版(横の調べ線と外周の交点)。
+    櫛の歯のように並ばないよう、65% に間引き、縁に沿った位置と角度をばらつかせる。"""
+    minx, miny, maxx, maxy = geom.bounds
+    pg = prep(geom)
+    rings = [p.exterior for p in polygons_of(geom)]
+    ring_arr = np.array(rings, dtype=object)
+    outline = MultiLineString([LineString(r.coords) for r in rings])
+    seeds = []
+    for k in range(int(max(abs(miny), abs(maxy)) / spacing) + 1):
+        jit = _key_rng(seed, 22, k).uniform(-0.3, 0.3) * spacing
+        for sgn in (-1, 1):
+            y = sgn * ((k + 0.5) * spacing + jit)
+            hit = LineString([(minx - 1, y), (maxx + 1, y)]).intersection(outline)
+            xs = sorted({round(float(q.coords[0][0]), 9) for q in polygons_or_points(hit)})
+            for order, x in enumerate(xs):
+                a = np.array([x, y])
+                pt = Point(a)
+                ring = rings[int(np.argmin(shapely.distance(ring_arr, pt)))]  # この交点が載っている輪郭
+                t0 = ring.project(pt)
+                p0 = np.array(ring.interpolate(t0 - 0.5).coords[0])
+                p1 = np.array(ring.interpolate(t0 + 0.5).coords[0])
+                t = (p1 - p0) / (np.linalg.norm(p1 - p0) + 1e-9)
+                n = np.array([t[1], -t[0]])
+                if pg.contains(Point(a + n * 1.5)):
+                    n = -n
+                if abs(n[0]) < 0.75:
+                    continue  # 左右を向いた縁だけ
+                if pg.intersects(LineString([a + n * 2, a + n * 14])):
+                    continue  # すぐ隣の文字に当たる向きは出さない
+                q = a - n * 4
+                r, c = int(round((R.y1 - q[1]) * R.scale)), int(round((q[0] - R.x0) * R.scale))
+                if not (0 <= r < dist.shape[0] and 0 <= c < dist.shape[1]):
+                    continue
+                h = _key_rng(seed, 23, sgn * (k + 1), order)
+                if h.random() > 0.65:
+                    continue  # 間引く
+                a = np.array(ring.interpolate(t0 + h.uniform(-0.45, 0.45) * spacing).coords[0])  # 縁に沿ってずらす
+                w = float(np.clip(2 * dist[r, c] / R.scale, 4, 24)) * h.uniform(0.35, 0.75)
+                seeds.append(Seed(a - n * w * 0.6, math.atan2(n[1], n[0]) + h.normal(0, 0.28), w))
+    return seeds
+
+
+def make_logo2(text, font_path, brutality=0.5, shape="wing", seed=0, text_width=0.78, fill=0.55, height=None,
+               drip=0.0, thick=True, web=0.0):
+    """新しい方式の組み立て。thick: 太い棘を生やすか / web: 糸の量(0..1。0 なら糸なし)"""
+    P = Params(brutality)
+    b = P.brutality
+    height = height or SHAPE_HEIGHT[shape]
+    env = envelope_polygon(shape, height)
+    half_w = text_width * W / 2
+    mirror = lambda g: affinity.scale(g, -1, 1, origin=(0, 0))
+
+    glyphs = warp_parts(text_to_glyphs(text, font_path, P.tracking, P.line_gap), shape, height,
+                        text_width=text_width, fill=fill, warp=P.warp)
+    text_geom = roughen(clean(unary_union(glyphs)), P.rough * 0.6, 14.0, seed)
+    # 文字ごとの穴と開口部(文字の凸包から文字を引いた部分)。太い棘を入れない
+    zone = unary_union([g.convex_hull.difference(g.buffer(1.0)).buffer(-1.5) for g in glyphs]).difference(text_geom)
+
+    ends, skel, R, dist = stroke_end_seeds(text_geom)
+    sk = np.argwhere(skel)
+    sk_pts = np.array([R.to_world(r, c) for r, c in sk])    # 画の芯(骨格)の点
+    sk_w = 2 * dist[sk[:, 0], sk[:, 1]] / R.scale            # その場所の画の太さ
+    med = float(np.median(sk_w))
+    room = Grower(env, P, None).room
+
+    # ---------- 太い棘 ----------
+    # 候補: 画の端ごとに、画の向きにほぼ直角(25 度だけ先へ傾ける)の左右 2 方向 = セリフが付きうる向き
+    phi = math.radians(25.0)
+    cands = []
+    for s in ends:
+        if s.pos[0] > 0:
+            continue  # 左半分だけ使い、右は鏡映しで作る
+        d = np.array([math.cos(s.ang), math.sin(s.ang)])
+        root = s.pos + d * 2.0
+        near_w = sk_w[np.linalg.norm(sk_pts - root, axis=1) < 1.2 * med]  # 端の近くの画の太さ(端そのものは細いことがある)
+        w = float(np.clip(0.85 * (near_w.max() if len(near_w) else med), 6, med))
+        rhat = root / (np.linalg.norm(root) + 1e-9)
+        for side in (1, -1):
+            v = np.array([-d[1], d[0]]) * side * math.cos(phi) + d * math.sin(phi)
+            v /= np.linalg.norm(v)
+            a0 = root + v * (0.6 * s.width + 3)
+            probe = LineString([a0, a0 + v * 45])
+            if probe.intersection(text_geom).length > 6 or probe.intersection(zone).length > 10:
+                continue  # すぐ文字や開口部に当たる向きは使わない
+            score = float(v @ rhat) + 0.4 * abs(root[0]) / half_w \
+                + 0.15 * _key_rng(seed, 60, *_qpos(root), side + 1).random()  # 外向きで、外側の文字にあるものを優先
+            cands.append((score, root, v, w, rhat))
+    cands.sort(key=lambda c: -c[0])
+
+    P.flare = 0.0              # 根元を膨らませない
+    P.knot_bulge = False       # 節で太らせない(折れ曲がりは残る)
+    P.w_cap = min(P.w_cap, med)
+    occ = Occupancy(env, text_geom, True)
+    occ.block(unary_union([zone, mirror(zone)]).difference(occ.text))
+    grower = Grower(env, P, occ)
+    thick_polys, roots, chosen = [], [], []
+    n_thick = int(round(3 + 3 * b)) if thick else 0
+    for score, root, v, w, rhat in cands:
+        if len(chosen) >= n_thick:
+            break
+        if any(np.linalg.norm(root - r) < 1.2 * med and v @ u > 0.5 for r, u in chosen):
+            continue  # 同じ場所から同じ向きには出さない
+        vb = v + 0.6 * rhat  # 生え始めはセリフの向き、そのあとはこの向きにある外形の輪郭上の点へ
+        vb /= np.linalg.norm(vb)
+        far = room(root, math.atan2(vb[1], vb[0]))
+        grower.trace, grower.trace_extra = [], []
+        out = grower.grow(root, math.atan2(v[1], v[0]), w, far * P.wing_reach * 0.95,
+                          np.random.default_rng(int(_key_rng(seed, 61, *_qpos(root)).integers(1 << 31))), 1,
+                          target=root + vb * far, pid=len(chosen) + 1, thicken=1.0)
+        trace, extra = grower.trace, grower.trace_extra
+        if not out or not trace or np.linalg.norm(trace[0][0][-1] - trace[0][0][0]) < 45:
+            continue
+        chosen.append((root, v))
+        thick_polys += out
+        roots.append((root, w))
+        # 右側: 中心線を鏡映しにし、根元側だけ右の文字の芯へつなぎ直す(先端側は完全な鏡映し)
+        m_root = trace[0][0][0] * np.array([-1.0, 1.0])
+        jr = int(np.argmin(((sk_pts - m_root) ** 2).sum(1)))
+        off = sk_pts[jr] - m_root
+        reach = max(40.0, 3 * float(np.linalg.norm(off)))
+        ws = min(1.0, float(sk_w[jr]) / max(trace[0][1][0], 1e-6))
+        for spine, widths in trace:
+            sm = spine * np.array([-1.0, 1.0])
+            k = np.clip(1 - np.linalg.norm(sm - m_root, axis=1) / reach, 0, 1) ** 2
+            thick_polys.append(stroke_polygon(sm + k[:, None] * off, widths * (1 - (1 - ws) * k)))
+        thick_polys += [mirror(g) for g in extra]
+        roots.append((sk_pts[jr], w))
+    grower.trace = grower.trace_extra = None
+    J1 = unary_union([text_geom] + thick_polys)
+
+    # ---------- 小さい棘 ----------
+    th = float(np.clip(0.36 * med, 5.0, 11.0))  # 根元の太さの基準
+    R1 = rasterize(J1)
+    dist1 = ndimage.distance_transform_edt(R1.mask)
+    P.knots, P.thorns, P.w_min, P.tip_slope, P.step = 0.0, 0.0, 1.2, 0.4, 3.0
+    g2 = Grower(env, P, Occupancy(env, J1, False))
+    thin, pid = [], 0
+    seeds = [("end", s) for s in ends if _key_rng(seed, 40, *_qpos(s.pos)).random() < P.spike_ratio]
+    seeds += [("face", s) for s in face_seeds(J1, P.face_spacing * 0.75, seed, R1, dist1)]
+    seeds += [("side", s) for s in side_seeds(J1, P.face_spacing * 0.5, seed, R1, dist1)]
+    for kind, s in seeds:
+        key = ({"end": 40, "face": 41, "side": 42}[kind], *_qpos(s.pos))
+        ang, outward = aim(s, P, height)
+        if kind != "end" and outward < 0:
+            continue
+        hv = _key_rng(seed, 51, *key)
+        w = min(th * hv.uniform(0.65, 1.2), max(s.width, 4.0) * 1.5)                                # 根元の太さもばらつかせる
+        L = w * hv.uniform(2.2 + 0.6 * b, 3.8 + 1.6 * b) * (1.0 if outward > -0.2 else P.inward)  # 長さは根元の太さの 2〜5 倍ほど
+        pid += 1
+        thin += g2.grow(s.pos, ang, w, L, np.random.default_rng(int(_key_rng(seed, 50, *key).integers(1 << 31))),
+                        1 if s.pos[0] <= 0 else -1, pid=pid, twin=False, cross=True, thicken=1.0)
+
+    # ---------- 糸 ----------
+    n_web = int(round(45 * float(np.clip(web, 0, 1))))
+    if n_web:
+        rng = np.random.default_rng([int(seed), 77])
+        B = np.vstack([np.array(p.exterior.interpolate(t).coords[0])
+                       for p in polygons_of(J1) for t in np.arange(0, p.exterior.length, 12.0)])
+        made, tries = 0, 0
+        while made < n_web and tries < n_web * 40:
+            tries += 1
+            a = B[rng.integers(len(B))]
+            dd = np.linalg.norm(B - a, axis=1)
+            c = np.nonzero((dd > 45) & (dd < 170))[0]
+            if not len(c):
+                continue
+            q = B[c[rng.integers(len(c))]]
+            seg = LineString([a, q])
+            if seg.intersection(J1).length > 0.3 * seg.length:
+                continue  # 文字や太い棘の中ばかりを通る線は張らない
+            mid = (a + q) / 2
+            nrm = np.array([-(q - a)[1], (q - a)[0]]) / np.linalg.norm(q - a)
+            if nrm @ (-mid) < 0:
+                nrm = -nrm  # 中心のほうへたるませる
+            ctrl = mid + nrm * rng.uniform(0.12, 0.28) * np.linalg.norm(q - a)
+            t = np.linspace(0, 1, 22)[:, None]
+            pts = (1 - t) ** 2 * a + 2 * t * (1 - t) * ctrl + t ** 2 * q
+            thin.append(stroke_polygon(pts, 1.5 + 1.8 * (2 * t[:, 0] - 1) ** 2))
+            made += 1
+
+    # ---------- 仕上げ: 太い棘の付け根だけ丸くつなぐ ----------
+    keep = []
+    if roots:
+        near = unary_union([Point(r).buffer(1.6 * w + 6) for r, w in roots])
+        zs = zone.buffer(-1.0)
+        for piece in polygons_of(J1.buffer(5).buffer(-5).difference(J1)):
+            if 0.3 < piece.area < 90 and piece.intersects(near) and piece.intersection(zs).area < 0.25 * piece.area:
+                keep.append(piece)
+    logo = simplify(unary_union([J1] + keep + thin).intersection(env), 0.3)
+    if drip > 0:
+        logo = add_drips(logo, drip, env, seed=seed, symmetric=True)
+        logo = simplify(logo.intersection(env), 0.3)
+    return logo
+
+
+# ============================================================
 # 7. 書き出し(SVG の文字列)と入口
 # ============================================================
 def svg_string(geom, fg="#ececec", bg="#0c0c0c", pad=20):
@@ -1069,12 +1353,14 @@ def missing_characters(text, font_path):
 
 
 def generate_svg(text, font_path, brutality=0.5, shape="wing", seed=0, drip=0.0,
-                 text_width=0.78, fill=0.55, height=None, symmetric=True):
+                 text_width=0.78, fill=0.55, height=None, symmetric=True, thick=True, web=0.0):
     """make_logo() + to_svg() 相当。SVG の文字列を返す。
     フォントにない文字は飛ばす(どの文字もなければ ValueError)。"""
     missing = set(missing_characters(text, font_path))
     if not any(not ch.isspace() and ch not in missing for ch in text):
         raise ValueError("フォントにある文字がありません")
-    logo = make_logo(text, font_path, brutality=brutality, shape=shape, seed=int(seed), symmetric=symmetric,
-                     text_width=text_width, fill=fill, height=height, drip=drip)
+    # 新しい方式(make_logo2)で作る。thick: 太い棘を生やすか / web: 糸の量(0..1)。
+    # 新しい方式はいつも左右対称なので、symmetric は使わない(以前の呼び方と合わせるために残している)
+    logo = make_logo2(text, font_path, brutality=brutality, shape=shape, seed=int(seed),
+                      text_width=text_width, fill=fill, height=height, drip=drip, thick=bool(thick), web=float(web))
     return svg_string(logo)

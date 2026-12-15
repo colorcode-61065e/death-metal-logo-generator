@@ -28,7 +28,7 @@ export function benchCases(): GenerateParams[] {
       for (const drip of BENCH_DRIPS) {
         cases.push({
           text, font: { kind: 'bundled', id: font.id, url: bundledFontUrl(font) }, brutality, shape: 'wing',
-          seed: BENCH_SEED, drip, ...layoutForText(text),
+          seed: BENCH_SEED, drip, thick: true, web: 0, ...layoutForText(text),
         })
       }
     }
