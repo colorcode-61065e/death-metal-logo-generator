@@ -21,7 +21,7 @@ class FakeWorker implements WorkerLike {
 }
 
 const params = (text: string): GenerateParams => ({
-  text, font: { kind: 'bundled', id: 'pirata-one', url: '/font.ttf' }, brutality: 0.5, shape: 'wing', seed: 1, drip: 0,
+  text, font: { kind: 'bundled', id: 'jolly-lodger', url: '/font.ttf' }, brutality: 0.5, shape: 'wing', seed: 1, drip: 0,
   textWidth: 0.68, fill: 0.42, height: 640,
 })
 

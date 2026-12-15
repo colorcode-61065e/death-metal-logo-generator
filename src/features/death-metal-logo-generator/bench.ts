@@ -9,9 +9,10 @@ import type { LogoGenerator, ReadyInfo } from './logoGenerator'
 import type { GenerateParams, ResourceEntry } from './protocol'
 
 // The same conditions as tools/death-metal-logo-generator/samples.py. Until 2026-12-07 the first
-// two were 'Jashin' and 'JASHIN'.
+// two were 'Jashin' and 'JASHIN'. Until 2026-12-15 the first used Pirata One, which was the
+// default font before the fonts moved to v2.
 export const BENCH_TEXTS: readonly (readonly [string, string])[] = [
-  ['indiviJewel', 'pirata-one'],
+  ['indiviJewel', 'jolly-lodger'],
   ['INDIVIJEWEL', 'new-rocker'],
   ['INDIVI\nJEWEL\nKEYS', 'new-rocker'],
 ]
